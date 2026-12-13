@@ -13,7 +13,7 @@ impl Shot{
 #[derive(Clone,Copy,Debug)]
 pub struct Zone{pub art:Art,pub pos:V,pub radius:f32,pub age:f32,pub delay:f32,pub ttl:f32,pub drift:V,damage:f32,period:f32,next:f32}
 #[derive(Clone,Copy,Debug)]
-pub struct Helper{pub art:Art,pub pos:V,pub age:f32,pub ttl:f32,pub angle:f32,pub radius:f32,damage:f32,cd:f32,period:f32}
+pub struct Helper{pub art:Art,pub pos:V,pub age:f32,pub ttl:f32,pub angle:f32,pub radius:f32,pub fire_age:f32,pub fire_dir:V,damage:f32,cd:f32,period:f32}
 #[derive(Clone,Copy,Debug)]
 pub struct Impact{pub art:Art,pub pos:V,pub from:V,pub radius:f32,pub ttl:f32,pub life:f32}
 #[derive(Clone,Debug)]
@@ -22,11 +22,11 @@ impl Default for Combat{fn default()->Self{Self{shots:Vec::with_capacity(SHOT_CA
 fn segment(p:V,a:V,b:V)->f32{let d=b-a;let t=((p-a).dot(d)/d.length_sq().max(0.00001)).clamp(0.,1.);(p-a-d*t).length_sq()}
 fn rotate(v:V,a:f32)->V{V::new(v.x*a.cos()-v.y*a.sin(),v.x*a.sin()+v.y*a.cos())}
 fn target(es:&[Enemy],p:V,r:f32)->Option<V>{es.iter().filter(|e|e.hp>0.&&(e.pos-p).length_sq()<=(r+e.kind.radius()).powi(2)).min_by(|a,b|(a.pos-p).length_sq().total_cmp(&(b.pos-p).length_sq())).map(|e|e.pos)}
-fn mark(c:&mut Combat,art:Art,from:V,pos:V,radius:f32){if c.impacts.len()<IMPACT_CAP{let life=if radius>40.{0.42}else{0.22};c.impacts.push(Impact{art,pos,from,radius,ttl:life,life});}}
+fn mark(c:&mut Combat,art:Art,from:V,pos:V,radius:f32){if c.impacts.len()<IMPACT_CAP{let life=match art{Art::Meteor=>0.552,Art::Lightning=>0.304,Art::Blade|Art::Drone=>0.264,_=>if radius>40.{0.42}else{0.22}};c.impacts.push(Impact{art,pos,from,radius,ttl:life,life});}}
 fn area(es:&mut [Enemy],q:&mut Cues,art:Art,p:V,r:f32,dmg:f32){for e in es{if e.hp>0.&&(e.pos-p).length_sq()<=(r+e.kind.radius()).powi(2){e.hp-=dmg;q.hit=true;q.combat_impact|=art.bit();}}}
 fn shot(c:&mut Combat,q:&mut Cues,s:Shot){if c.shots.len()<SHOT_CAP{q.fire=true;q.combat_fire|=s.art.bit();c.shots.push(s);}}
 fn zone(c:&mut Combat,q:&mut Cues,art:Art,pos:V,radius:f32,damage:f32,delay:f32,duration:f32,period:f32,drift:V){if c.zones.len()<ZONE_CAP{c.zones.push(Zone{art,pos,radius,age:0.,delay,ttl:delay+duration,drift,damage,period,next:delay});q.fire=true;q.combat_fire|=art.bit();}}
-fn helper(c:&mut Combat,q:&mut Cues,art:Art,pos:V,angle:f32,radius:f32,damage:f32,ttl:f32,period:f32){if c.helpers.len()<HELPER_CAP{c.helpers.push(Helper{art,pos,age:0.,ttl,angle,radius,damage,cd:0.18,period});q.fire=true;q.combat_fire|=art.bit();}}
+fn helper(c:&mut Combat,q:&mut Cues,art:Art,pos:V,angle:f32,radius:f32,damage:f32,ttl:f32,period:f32){if c.helpers.len()<HELPER_CAP{c.helpers.push(Helper{art,pos,age:0.,ttl,angle,radius,fire_age:10.,fire_dir:V::new(0.,1.),damage,cd:0.18,period});q.fire=true;q.combat_fire|=art.bit();}}
 impl Game{
  pub(super) fn combat_tick(&mut self,ultimate:bool){
     for e in &mut self.enemies{if e.id==0{e.id=self.combat.next_id;self.combat.next_id=self.combat.next_id.saturating_add(1);}}
@@ -85,9 +85,9 @@ impl Game{
      }
      if dead{let at=collision.unwrap_or_else(||bound(s.pos,1.));if s.blast>0.{area(es,q,s.art,at,s.blast,s.damage);mark(c,s.art,old,at,s.blast);if s.art==Art::Oil&&c.zones.len()<ZONE_CAP{c.zones.push(Zone{art:Art::Oil,pos:at,radius:s.blast,age:0.,delay:0.15,ttl:2.15,drift:V::default(),damage:s.damage*0.8,period:0.35,next:0.15});}}c.shots.swap_remove(i);}else{c.shots[i]=s;i+=1;}
     }
-    for z in &mut c.zones{z.age+=STEP;z.ttl-=STEP;if z.age>=z.delay{z.pos=bound(z.pos+z.drift*STEP,1.);}if z.age+0.0001>=z.next&&z.ttl>=0.{z.next+=z.period;area(es,q,z.art,z.pos,z.radius,z.damage);}}c.zones.retain(|z|z.ttl>0.);
+    for z in &mut c.zones{z.age+=STEP;z.ttl-=STEP;if z.age>=z.delay{z.pos=bound(z.pos+z.drift*STEP,1.);}if z.age+0.0001>=z.next&&z.ttl>=0.{z.next+=z.period;area(es,q,z.art,z.pos,z.radius,z.damage);if z.art==Art::Meteor&&c.impacts.len()<IMPACT_CAP{let life=0.552;c.impacts.push(Impact{art:z.art,pos:z.pos,from:z.pos,radius:z.radius,ttl:life,life});}}}c.zones.retain(|z|z.ttl>0.);
     let mut emitted:[Option<Shot>;HELPER_CAP]=std::array::from_fn(|_|None);let mut count=0;
-    for h in &mut c.helpers{h.age+=STEP;h.ttl-=STEP;h.cd=(h.cd-STEP).max(0.);if h.ttl<=0.{continue;}h.angle+=STEP*if h.art==Art::Blade{3.8}else{1.3};let dest=bound(p+V::new(h.angle.cos(),h.angle.sin())*h.radius,10.);h.pos=if h.art==Art::Blade{dest}else{let d=dest-h.pos;h.pos+d.unit()*(230.*STEP).min(d.len())};if h.cd>0.{continue;}if h.art==Art::Blade{area(es,q,h.art,h.pos,18.,h.damage);h.cd=h.period;}else if let Some(t)=target(es,h.pos,350.){if count<HELPER_CAP{emitted[count]=Some(Shot::new(h.art,h.pos,(t-h.pos).unit(),490.,0.8,9.,h.damage,1,0.,0.));count+=1;}h.cd=h.period;}}
+    for h in &mut c.helpers{h.age+=STEP;h.fire_age+=STEP;h.ttl-=STEP;h.cd=(h.cd-STEP).max(0.);if h.ttl<=0.{continue;}h.angle+=STEP*if h.art==Art::Blade{3.8}else{1.3};let dest=bound(p+V::new(h.angle.cos(),h.angle.sin())*h.radius,10.);h.pos=if h.art==Art::Blade{dest}else{let d=dest-h.pos;h.pos+d.unit()*(230.*STEP).min(d.len())};if h.cd>0.{continue;}if h.art==Art::Blade{let hit=target(es,h.pos,18.);area(es,q,h.art,h.pos,18.,h.damage);if let Some(at)=hit{if c.impacts.len()<IMPACT_CAP{let life=0.264;c.impacts.push(Impact{art:Art::Blade,pos:at,from:h.pos,radius:18.,ttl:life,life});}}h.cd=h.period;}else if let Some(t)=target(es,h.pos,350.){if count<HELPER_CAP{let d=(t-h.pos).unit();emitted[count]=Some(Shot::new(h.art,h.pos,d,490.,0.8,9.,h.damage,1,0.,0.));h.fire_age=0.;h.fire_dir=d;count+=1;}h.cd=h.period;}}
     c.helpers.retain(|h|h.ttl>0.);for s in emitted.into_iter().flatten(){shot(c,q,s);}
  }
 }

@@ -192,7 +192,9 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
     for &i in &order[..=count]{
         if i==count{
             draw_ellipse(p.pos.x,p.pos.y+12.,16.,7.,0.,Color::from_rgba(5,9,13,130));
+            if p.build.aura>0{world.aura(vec2(p.pos.x,p.pos.y+12.),time,false);}
             let _=art.draw_player(p);
+            if p.build.aura>0{world.aura(vec2(p.pos.x,p.pos.y+12.),time,true);}
         }else{world.enemy(&g.enemies[i],time,view);}
     }
     for f in &g.effects{world.effect(f,g.player.character.spec().style,view);}

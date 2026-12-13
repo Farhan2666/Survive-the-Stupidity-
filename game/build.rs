@@ -11,6 +11,9 @@ fn main() {
         "../tools/requirements-avatar-art.txt",
         "../tools/prepare_audio_assets.py",
         "tools/prepare_combat_assets.py",
+        "tools/prepare_shared_assets.py",
+        "../assets/new_asset_packs.json",
+        "../assets/archives/STS_Shared_Skill_VFX_v1.zip",
         "../assets/archives/STS_Asset_Batch_04.zip",
         "../assets/archives/STS_Asset_Batch_05.zip",
         "../assets/archives/STS_Asset_Batch_06.zip",
@@ -42,4 +45,7 @@ fn main() {
     let status=Command::new(&python).arg(root.join("tools/prepare_combat_assets.py"))
         .arg("--output").arg(&out).status().expect("Combat atlas generation failed to start");
     assert!(status.success(),"Combat atlas generation or validation failed");
+    let status=Command::new(&python).arg(root.join("tools/prepare_shared_assets.py"))
+        .arg("--output").arg(&out).status().expect("Shared asset preparation failed to start");
+    assert!(status.success(),"Shared asset validation failed");
 }

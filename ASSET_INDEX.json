@@ -191,5 +191,12 @@
         1800
       ]
     }
+  },
+  "shared_vfx_runtime": {
+    "sheets": 12,
+    "frames": 216,
+    "renderer": "game/src/shared_vfx.rs",
+    "preparation": "game/tools/prepare_shared_assets.py",
+    "status": "Runtime code integrated; CI/device QA pending"
   }
 }

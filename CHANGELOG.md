@@ -1,3 +1,6 @@
+
+## Shared VFX runtime pass
+- Build validates and embeds all 12 new VFX sheets. Shared star, chain, aura layers, meteor fall/blast and drone hover/fire/shot/impact now use simulation clocks and events; primary weapon art unchanged. CI and device visual review pending. Open arena integration next.
 ## Asset division / shared-vfx-open-arena-01
 - Archived Shared Skill VFX V1, Environment V1 and Open Arena V2; 216 unique VFX frames, 175 V1 assets, 211 V2 assets. Reconstruct and verify with `python tools/restore_new_asset_packs.py --output restored_assets`. Asset-only delivery; runtime integration, collision, XL pacing, visual and Android QA pending.
 

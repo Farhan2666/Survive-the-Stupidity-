@@ -10,3 +10,5 @@ Check avatar-motion-polish-02 CI and new atlas artifact, then test actual Androi
 
 ## Asset division / shared-vfx-open-arena-01
 - Restore new asset packs and integrate VFX / open arena V2 separately. Preserve current gameplay; test eight-direction movement, dash, spawn pacing and actual Android rendering.
+
+- Validate shared VFX runtime build and visual timing; integrate Open Arena V2 next.

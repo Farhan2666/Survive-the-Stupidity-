@@ -5,6 +5,9 @@ use crate::character_art::CharacterArt;
 #[path="combat_art.rs"]
 mod combat_art;
 use combat_art::CombatArt;
+#[path="shared_vfx.rs"]
+mod shared_vfx;
+use shared_vfx::SharedVfx;
 use survive_the_stupidity::{Character,Enemy,Effect,Kind,Style,Upgrade,WIDTH,HEIGHT};
 
 macro_rules! original {
@@ -29,12 +32,12 @@ fn hash(x:i32,y:i32)->u32 {
 }
 pub struct WorldArt {
     enemies:[Texture2D;5], props:[Texture2D;8], effects:[Texture2D;5],
-    weapons:[Texture2D;5], icons:[Texture2D;5], pickups:[Texture2D;2], combat_art:CombatArt,
+    weapons:[Texture2D;5], icons:[Texture2D;5], pickups:[Texture2D;2], combat_art:CombatArt, shared:SharedVfx,
 }
 impl WorldArt {
     pub fn load()->Self {
         Self {
-            combat_art:CombatArt::load(),
+            combat_art:CombatArt::load(), shared:SharedVfx::load(),
             enemies:[texture(original!("enemies_zombie_official.png")),
                 texture(original!("enemies_mutant_runner.png")),
                 texture(original!("enemies_mutant_brute.png")),texture(original!("bosses_armored_mutant.png")),
@@ -140,7 +143,7 @@ impl WorldArt {
             let radius=f.radius*(0.45+0.55*t);
             draw_circle_lines(a.x,a.y,radius,if f.ultimate{4.}else{2.},
                 Color::from_rgba(255,216,103,alpha));
-            sprite(&self.effects[i],a,(f.radius*1.3).clamp(40.,280.),tint);
+            // Aura damage radius cue; body flames are layered with the avatar.
         } else {
             let p=a.lerp(b,t);
             if !visible(p,view,60.) && !visible(a,view,60.) && !visible(b,view,60.){return;}
@@ -152,10 +155,15 @@ impl WorldArt {
     fn combat_tex(&self,a:Art)->&Texture2D{match a{Art::Palm=>&self.props[3],Art::Paper=>&self.weapons[1],Art::Banana|Art::Mini|Art::Bike=>&self.weapons[2],Art::Oil=>&self.effects[2],Art::Meteor=>&self.effects[3],Art::Blade=>&self.weapons[4],Art::Lightning=>&self.effects[1],Art::Drone=>&self.weapons[0]}}
     fn moving_sprite(&self,a:Art,p:Vec2,size:f32,angle:f32){draw_texture_ex(self.combat_tex(a),p.x-size/2.,p.y-size/2.,WHITE,DrawTextureParams{dest_size:Some(vec2(size,size)),rotation:angle,..Default::default()});}
     // Dedicated art for previously substituted objects; retain archived main weapon textures.
+    pub fn aura(&self,p:Vec2,age:f32,front:bool){self.shared.aura(p,age,front);}
     pub fn combat(&self,c:&Combat,_art:&CharacterArt,view:Rect){
         for z in &c.zones{
             let p=vec2(z.pos.x,z.pos.y);
             if !visible(p,view,z.radius+140.){continue;}
+            if z.art==Art::Meteor{
+                if z.age<z.delay{self.shared.meteor_fall(p,z.radius,(z.age/z.delay.max(0.01)).clamp(0.,1.));}
+                continue;
+            }
             if z.age<z.delay{
                 let t=z.age/z.delay.max(0.01);
                 if z.art==Art::Oil{
@@ -174,6 +182,8 @@ impl WorldArt {
         for h in &c.helpers{
             let p=vec2(h.pos.x,h.pos.y);
             if !visible(p,view,55.){continue;}
+            if h.art==Art::Blade{self.shared.star(p,h.age);continue;}
+            if h.art==Art::Drone{self.shared.drone(p,h.age,h.fire_age,vec2(h.fire_dir.x,h.fire_dir.y));continue;}
             if !self.combat_art.helper(h.art,p,h.age,h.angle){
                 self.moving_sprite(h.art,p,42.,h.angle);
             }
@@ -186,19 +196,22 @@ impl WorldArt {
             draw_ellipse(p.x,p.y+5.,size*0.28,6.,0.,Color::from_rgba(0,0,0,85));
             let dir=vec2(s.dir.x,s.dir.y);
             let pos=p-vec2(0.,height);
+            if s.art==Art::Drone{self.shared.drone_shot(pos,s.age,dir);continue;}
             if !self.combat_art.shot(s.art,pos,size,s.age,dir){
                 self.moving_sprite(s.art,pos,size,dir.y.atan2(dir.x)+s.age*8.);
             }
         }
         for f in &c.impacts{
             let p=vec2(f.pos.x,f.pos.y);
-            if !visible(p,view,f.radius+60.){continue;}
+            let from=vec2(f.from.x,f.from.y);
+            if !visible(p,view,f.radius+60.) && !(f.art==Art::Lightning && visible((p+from)*0.5,view,p.distance(from)*0.5+60.)){continue;}
             let progress=(1.-f.ttl/f.life).clamp(0.,1.);
             let tint=Color::new(1.,1.,1.,1.-progress);
             if f.art==Art::Lightning{
-                let from=vec2(f.from.x,f.from.y);let d=p-from;
-                let n=(d.length()/20.).ceil().clamp(1.,30.) as usize;
-                for i in 0..=n{self.moving_sprite(Art::Lightning,from+d*(i as f32/n as f32),28.,d.y.atan2(d.x));}
+                self.shared.lightning(from,p,progress);
+            }else if f.art==Art::Meteor{self.shared.meteor_blast(p,f.radius,progress);
+            }else if f.art==Art::Blade{self.shared.star_hit(p,progress);
+            }else if f.art==Art::Drone{self.shared.drone_hit(p,progress);
             }else if !self.combat_art.impact(f.art,p,(f.radius*2.0).clamp(36.,220.),progress){
                 sprite(&self.effects[3],p,(f.radius*1.6).clamp(30.,160.),tint);
             }
@@ -211,11 +224,7 @@ impl WorldArt {
     pub fn hud_weapon(&self,u:Upgrade,c:Character,p:Vec2,size:f32){
         match u{
             Upgrade::Weapon=>self.weapon(c,p,size),
-            Upgrade::Aura=>sprite(&self.effects[4],p,size,WHITE),
-            Upgrade::Meteor=>self.moving_sprite(Art::Meteor,p,size,0.),
-            Upgrade::Orbit=>self.moving_sprite(Art::Blade,p,size,0.),
-            Upgrade::Chain=>self.moving_sprite(Art::Lightning,p,size,0.),
-            Upgrade::Drone=>{let _=self.combat_art.weapon(Art::Drone,p,size);},
+            Upgrade::Aura|Upgrade::Meteor|Upgrade::Orbit|Upgrade::Chain|Upgrade::Drone=>self.shared.icon(u,p,size),
             _=>{}
         }
     }
