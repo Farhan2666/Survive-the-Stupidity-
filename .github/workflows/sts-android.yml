@@ -6,6 +6,7 @@ on:
       - 'game/**'
       - 'tools/index_assets.py'
       - 'tools/prepare_character_assets.py'
+      - 'tools/prepare_audio_assets.py'
       - 'assets/manifest.json'
       - 'assets/archives/**'
       - '.github/workflows/sts-android.yml'
@@ -59,7 +60,7 @@ jobs:
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
           sudo apt-get update
-          sudo apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev
+          sudo apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev libasound2-dev
           rustc --version
           cargo --version
       - name: Test deterministic core
@@ -139,7 +140,7 @@ jobs:
           test -s "$unsigned"
           mkdir -p dist
           aligned="$RUNNER_TEMP/sts-aligned.apk"
-          apk=dist/Survive-the-Stupidity-v0.3.0-Android-Alpha.apk
+          apk=dist/Survive-the-Stupidity-v0.4.0-Android-Alpha.apk
           "$tools/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
           umask 077
           key="$RUNNER_TEMP/sts-test-signing.jks"
@@ -192,8 +193,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="android-v0.3.0-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="android-v0.4.0-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" dist/*.apk dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease \
-            --title "STS Android v0.3.0 Roguelite Core (build $GITHUB_RUN_NUMBER)" \
-            --notes "Alpha with original portraits and two animated player characters; remaining visuals are diagnostic. Automated Rust tests and APK checks passed. Physical device performance is not yet verified. A stable signing certificate is required for in-place upgrades."
+            --title "STS Android v0.4.0 Roguelite Core (build $GITHUB_RUN_NUMBER)" \
+            --notes "Alpha with original character, enemy, boss, prop, VFX and UI art; two fully directional characters and three static avatars; original BGM and event-driven SFX. Automated Rust tests and APK checks passed. Physical device performance is not yet verified. A stable signing certificate is required for in-place upgrades."

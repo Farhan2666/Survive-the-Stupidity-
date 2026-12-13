@@ -56,6 +56,167 @@ def check_walk(meta, character, count):
             raise ValueError(f"{character}: unexpected frame mapping for {name}")
 
 
+# Selected original world sprites; names and dimensions checked against art-01 verified catalogue.
+WORLD = {
+  4: [
+    [
+      "enemies/zombie_official.png",
+      "enemies_zombie_official.png",
+      96
+    ],
+    [
+      "enemies/mutant_runner.png",
+      "enemies_mutant_runner.png",
+      96
+    ],
+    [
+      "enemies/mutant_brute.png",
+      "enemies_mutant_brute.png",
+      96
+    ],
+    [
+      "items/coin_token.png",
+      "items_coin_token.png",
+      64
+    ],
+    [
+      "items/gold_bars.png",
+      "items_gold_bars.png",
+      64
+    ]
+  ],
+  5: [
+    [
+      "bosses/armored_mutant.png",
+      "bosses_armored_mutant.png",
+      160
+    ],
+    [
+      "bosses/throne_titan.png",
+      "bosses_throne_titan.png",
+      160
+    ],
+    [
+      "props/fountain.png",
+      "props_fountain.png",
+      96
+    ],
+    [
+      "props/round_tree.png",
+      "props_round_tree.png",
+      96
+    ],
+    [
+      "props/tall_tree.png",
+      "props_tall_tree.png",
+      96
+    ],
+    [
+      "props/small_palm.png",
+      "props_small_palm.png",
+      96
+    ],
+    [
+      "props/market_stall.png",
+      "props_market_stall.png",
+      96
+    ],
+    [
+      "props/wood_crate.png",
+      "props_wood_crate.png",
+      96
+    ],
+    [
+      "props/stone_well.png",
+      "props_stone_well.png",
+      96
+    ],
+    [
+      "props/ore_rock.png",
+      "props_ore_rock.png",
+      96
+    ],
+    [
+      "ui/warning.png",
+      "ui_warning.png",
+      64
+    ],
+    [
+      "ui/weapon.png",
+      "ui_weapon.png",
+      64
+    ],
+    [
+      "ui/trophy.png",
+      "ui_trophy.png",
+      64
+    ],
+    [
+      "ui/settings.png",
+      "ui_settings.png",
+      64
+    ],
+    [
+      "ui/crown.png",
+      "ui_crown.png",
+      64
+    ]
+  ],
+  6: [
+    [
+      "vfx/arc_violet_gold.png",
+      "vfx_arc_violet_gold.png",
+      128
+    ],
+    [
+      "vfx/blue_wave.png",
+      "vfx_blue_wave.png",
+      128
+    ],
+    [
+      "vfx/fire_burst.png",
+      "vfx_fire_burst.png",
+      128
+    ],
+    [
+      "vfx/gold_impact.png",
+      "vfx_gold_impact.png",
+      128
+    ],
+    [
+      "vfx/violet_tornado.png",
+      "vfx_violet_tornado.png",
+      128
+    ],
+    [
+      "weapons/gavel.png",
+      "weapons_gavel.png",
+      96
+    ],
+    [
+      "weapons/diploma_stack.png",
+      "weapons_diploma_stack.png",
+      96
+    ],
+    [
+      "weapons/banana_weapon.png",
+      "weapons_banana_weapon.png",
+      96
+    ],
+    [
+      "weapons/fuel_nozzle.png",
+      "weapons_fuel_nozzle.png",
+      96
+    ],
+    [
+      "weapons/palm_mace.png",
+      "weapons_palm_mace.png",
+      96
+    ]
+  ]
+}
+
+
 def load_assets(root=ROOT):
     result = {}
     with verified_archive(root, 1) as portraits:
@@ -70,6 +231,12 @@ def load_assets(root=ROOT):
             data = walks.read(f"{character}/walk.png")
             check_png(data, count * 128, 8 * 128)
             result[f"{character}_walk.png"] = data
+    for batch, entries in WORLD.items():
+        with verified_archive(root, batch) as archive:
+            for path, output, size in entries:
+                data = archive.read(path)
+                check_png(data, size, size)
+                result[output] = data
     return result
 
 

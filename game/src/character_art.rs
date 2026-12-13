@@ -48,11 +48,16 @@ impl CharacterArt {
             DrawTextureParams { dest_size: Some(vec2(size, size)), ..Default::default() });
     }
 
-    /// Returns false for characters whose complete directional sheets are still pending.
+    /// For unfinished directional sheets show the original static avatar, not fake walk frames.
     pub fn draw_player(&self, player: &Player) -> bool {
         let Some((col, row)) = walk_cell(player.character, player.facing,
                                          player.animation_clock, player.moving) else {
-            return false;
+            let tex=&self.portraits[index(player.character)];
+            let size=64.;
+            let feet=vec2(player.pos.x,player.pos.y+12.);
+            draw_texture_ex(tex,feet.x-size*0.5,feet.y-size*0.9375,WHITE,
+                DrawTextureParams{dest_size:Some(vec2(size,size)),..Default::default()});
+            return true;
         };
         let Some(tex) = self.walks.get(index(player.character)) else { return false; };
         let cell = CELL as f32;

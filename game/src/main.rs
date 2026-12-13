@@ -1,8 +1,12 @@
-//! Original character art with diagnostic enemies and stage; archives remain untouched.
+//! Native roguelite client with original world sprites and event-driven audio.
 use macroquad::prelude::*;
 mod control_editor;
 mod settings_path;
 mod character_art;
+mod world_art;
+mod game_audio;
+use world_art::WorldArt;
+use game_audio::GameAudio;
 use character_art::CharacterArt;
 use control_editor::{Controls,Editor,Exit};
 use survive_the_stupidity::control_layout::Layout;
@@ -20,7 +24,7 @@ fn character_rects()->[Rect;5]{
     let w=screen_width();let h=screen_height();let gap=w*0.014;let cw=(w*0.9-gap*4.)/5.;
     std::array::from_fn(|i|Rect::new(w*0.05+i as f32*(cw+gap),h*0.29,cw,h*0.46))
 }
-fn draw_select(art:&CharacterArt){
+fn draw_select(art:&CharacterArt,world:&WorldArt){
     let w=screen_width();let h=screen_height();let fs=(h*0.040).clamp(12.,29.);
     clear_background(Color::from_rgba(15,20,32,255));
     center("SURVIVE THE STUPIDITY",Rect::new(0.,h*0.045,w,h*0.13),fs*1.65,GOLD);
@@ -29,12 +33,12 @@ fn draw_select(art:&CharacterArt){
         let c=CHARACTERS[i];let s=c.spec();panel(*r,color(c));
         let cx=r.x+r.w/2.;art.portrait(c,vec2(cx,r.y+r.h*0.23),(r.h*0.40).min(r.w*0.78));
         center(s.name,Rect::new(r.x,r.y+r.h*0.44,r.w,r.h*0.18),fs.min(r.w*0.12),WHITE);
-        center(s.weapon,Rect::new(r.x,r.y+r.h*0.62,r.w,r.h*0.12),fs*0.8,GOLD);
-        center(&format!("{} HP",s.hp as u32),Rect::new(r.x,r.y+r.h*0.75,r.w,r.h*0.12),fs*0.75,LIGHTGRAY);
-        center(&format!("{}",i+1),Rect::new(r.x,r.y+r.h*0.87,r.w,r.h*0.12),fs*0.65,GRAY);
+        world.weapon(c,vec2(cx,r.y+r.h*0.68),(r.h*0.13).min(r.w*0.25));
+        center(s.weapon,Rect::new(r.x,r.y+r.h*0.76,r.w,r.h*0.10),fs*0.7,GOLD);
+        center(&format!("{} HP",s.hp as u32),Rect::new(r.x,r.y+r.h*0.87,r.w,r.h*0.10),fs*0.65,LIGHTGRAY);
     }
     center("Move to survive. Weapons attack automatically. Dash and ultimate are manual.",Rect::new(0.,h*0.81,w,h*0.08),fs*0.83,LIGHTGRAY);
-    center("2 animated characters | 3 characters with diagnostic gameplay sprites",Rect::new(0.,h*0.90,w,h*0.06),fs*0.65,GRAY);
+    center("2 fully directional characters | 3 original static avatars",Rect::new(0.,h*0.90,w,h*0.06),fs*0.65,GRAY);
 }
 fn held(a:KeyCode,b:KeyCode)->bool{is_key_down(a)||is_key_down(b)}
 fn active(t:&Touch)->bool{matches!(t.phase,TouchPhase::Started|TouchPhase::Moved|TouchPhase::Stationary)}
@@ -59,32 +63,27 @@ fn button(p:Vec2,r:f32,s:&str,ready:bool){
     draw_circle_lines(p.x,p.y,r,2.,if ready{SKYBLUE}else{GRAY});
     center(s,Rect::new(p.x-r,p.y-r,r*2.,r*2.),r*0.39,WHITE);
 }
-fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt){
+fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
     let w=screen_width();let h=screen_height();let scale=(w/960.).min(h/540.).max(0.2);
     let size=vec2(w/scale,h/scale);let pos=vec2(g.player.pos.x,g.player.pos.y);
     let top=pos-size*0.5;
     set_camera(&Camera2D::from_display_rect(Rect::new(top.x,top.y,size.x,size.y)));
     clear_background(Color::from_rgba(13,20,27,255));
-    draw_rectangle(0.,0.,WIDTH,HEIGHT,Color::from_rgba(36,56,48,255));
-    for x in (top.x.max(0.)/64.).floor()as i32..=((top.x+size.x).min(WIDTH)/64.).ceil()as i32{draw_line(x as f32*64.,0.,x as f32*64.,HEIGHT,0.6,Color::from_rgba(60,79,68,180));}
-    for y in (top.y.max(0.)/64.).floor()as i32..=((top.y+size.y).min(HEIGHT)/64.).ceil()as i32{draw_line(0.,y as f32*64.,WIDTH,y as f32*64.,0.6,Color::from_rgba(60,79,68,180));}
-    draw_rectangle_lines(0.,0.,WIDTH,HEIGHT,4.,GRAY);
-    for gem in &g.gems{
-        let r=if gem.value>=20{8.}else{5.};
-        draw_rectangle_ex(gem.pos.x,gem.pos.y,r*2.,r*2.,DrawRectangleParams{offset:vec2(0.5,0.5),rotation:std::f32::consts::FRAC_PI_4,color:if gem.value>=20{GOLD}else{GREEN}});
-    }
+    let view=Rect::new(top.x,top.y,size.x,size.y);
+    let time=g.ticks as f32*STEP;
+    world.arena(view);
+    for gem in &g.gems{world.pickup(vec2(gem.pos.x,gem.pos.y),gem.value,time,view);}
     for e in &g.enemies{
-        if e.windup>0.{draw_circle(e.aim.x,e.aim.y,e.kind.attack_radius(),Color::from_rgba(235,67,55,45));draw_circle_lines(e.aim.x,e.aim.y,e.kind.attack_radius(),3.,RED);}
-        let r=e.kind.radius();let col=match e.kind{Kind::Meme=>MAROON,Kind::Runner=>ORANGE,Kind::Tank=>PURPLE,Kind::Boss=>RED,Kind::FinalBoss=>MAGENTA};
-        draw_ellipse(e.pos.x,e.pos.y+r*0.55,r,r*0.35,0.,Color::from_rgba(5,9,13,100));
-        draw_rectangle(e.pos.x-r,e.pos.y-r,r*2.,r*2.,col);
-        if e.kind.boss(){bar(Rect::new(e.pos.x-r,e.pos.y-r-12.,r*2.,5.),e.hp/e.max_hp,RED);}
+        if e.windup>0.{
+            let a=vec2(e.aim.x,e.aim.y);
+            draw_circle(a.x,a.y,e.kind.attack_radius(),Color::from_rgba(235,67,55,45));
+            draw_circle_lines(a.x,a.y,e.kind.attack_radius(),3.,RED);
+        }
+        world.enemy(e,time,view);
+        let r=e.kind.radius();
+        if e.kind.boss(){bar(Rect::new(e.pos.x-r,e.pos.y-r-26.,r*2.,5.),e.hp/e.max_hp,RED);}
     }
-    for f in &g.effects{
-        let col=if f.ultimate{Color::from_rgba(250,210,74,220)}else{Color::from_rgba(129,214,237,200)};
-        if f.radius>0.{draw_circle_lines(f.from.x,f.from.y,f.radius,if f.ultimate{5.}else{2.},col);}
-        else{draw_line(f.from.x,f.from.y,f.to.x,f.to.y,if f.ultimate{16.}else{4.},col);}
-    }
+    for f in &g.effects{world.effect(f,g.player.character.spec().style,view);}
     let p=&g.player;let bob=if p.moving{(p.animation_clock*22.).sin().abs()*3.}else{0.};
     draw_ellipse(p.pos.x,p.pos.y+12.,16.,7.,0.,Color::from_rgba(5,9,13,130));
     if !art.draw_player(p) {
@@ -93,20 +92,22 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt){
     }
     set_default_camera();
     let fs=(h*0.037).clamp(12.,30.);let pad=fs*0.6;let bw=(w*0.24).max(80.);
-    draw_text(&format!("{} | HP {:.0}/{:.0}",p.character.spec().name,p.hp,p.max_hp),pad,pad+fs,fs*0.8,WHITE);
+    art.portrait(p.character,vec2(pad+fs*0.7,pad+fs*0.9),fs*1.4);
+    draw_text(&format!("{} | HP {:.0}/{:.0}",p.character.spec().name,p.hp,p.max_hp),pad+fs*1.5,pad+fs,fs*0.68,WHITE);
     bar(Rect::new(pad,pad+fs*1.25,bw,fs*0.35),p.hp/p.max_hp,RED);
     draw_text(&format!("Lv {}  XP {}/{}",p.level,p.xp,p.xp_goal()),pad,pad+fs*2.65,fs*0.85,WHITE);
     bar(Rect::new(pad,pad+fs*2.9,bw,fs*0.35),p.xp as f32/p.xp_goal()as f32,GREEN);
     let remaining=RUN_SECONDS.saturating_sub(g.seconds());let timer=format!("{:02}:{:02} | Kills {}",remaining/60,remaining%60,g.kills);
     center(&timer,Rect::new(w*0.33,pad,w*0.34,fs*1.1),fs*1.15,WHITE);
-    if remaining==0&&!g.final_defeated{center("DEFEAT FINAL BOSS",Rect::new(w*0.30,pad+fs*1.3,w*0.4,fs),fs,GOLD);}
+    if remaining==0&&!g.final_defeated{world.icon(0,vec2(w*0.28,pad+fs*1.8),fs);center("DEFEAT FINAL BOSS",Rect::new(w*0.30,pad+fs*1.3,w*0.4,fs),fs,GOLD);}
     let mx=w-bw-pad;
     draw_text("STUPIDITY METER",mx,pad+fs,fs*0.76,GOLD);
     bar(Rect::new(mx,pad+fs*1.25,bw,fs*0.35),g.stupidity/100.,ORANGE);
     if let Some(e)=g.event{draw_text(&format!("{} {:.0}s",e.name(),g.event_left),mx,pad+fs*2.65,fs*0.75,GOLD);}
     let spec=p.character.spec();
     let weapon=format!("{} Lv {}{} | Aura {}",spec.weapon,p.build.weapon,if p.build.evolved{" EVO"}else{""},p.build.aura);
-    center(&weapon,Rect::new(w*0.28,h-fs*1.6,w*0.44,fs),fs*0.78,LIGHTGRAY);
+    world.weapon(p.character,vec2(w*0.28,h-fs*1.1),fs*1.65);
+    center(&weapon,Rect::new(w*0.30,h-fs*1.6,w*0.40,fs),fs*0.78,LIGHTGRAY);
     draw_circle(c.joy.x,c.joy.y,c.joy_r*1.55,Color::from_rgba(15,23,35,150));draw_circle_lines(c.joy.x,c.joy.y,c.joy_r*1.55,2.,LIGHTGRAY);
     let m=input.movement.limit();let knob=c.joy+vec2(m.x,m.y)*c.joy_r;
     draw_circle(knob.x,knob.y,c.joy_r*0.60,Color::from_rgba(190,214,226,220));
@@ -118,13 +119,14 @@ fn upgrade_rects()->[Rect;3]{
     let w=screen_width();let h=screen_height();let gap=w*0.025;let cw=(w*0.84-gap*2.)/3.;
     std::array::from_fn(|i|Rect::new(w*0.08+i as f32*(cw+gap),h*0.32,cw,h*0.39))
 }
-fn draw_upgrades(g:&Game){
+fn draw_upgrades(g:&Game,world:&WorldArt){
     let w=screen_width();let h=screen_height();let fs=(h*0.041).clamp(12.,30.);
     draw_rectangle(0.,0.,w,h,Color::from_rgba(7,11,19,228));
     center("LEVEL UP!",Rect::new(0.,h*0.11,w,h*0.13),fs*1.65,GOLD);
     center("Choose one upgrade - combat is paused",Rect::new(0.,h*0.22,w,h*0.07),fs,WHITE);
     for (i,r) in upgrade_rects().iter().enumerate(){
         let u=g.offers[i];panel(*r,SKYBLUE);
+        world.icon(1,vec2(r.x+r.w*0.5,r.y+r.h*0.09),r.h*0.16);
         center(u.name(),Rect::new(r.x,r.y+r.h*0.10,r.w,r.h*0.23),fs.min(r.w*0.13),WHITE);
         let desc=u.description();let mut y=r.y+r.h*0.42;let mut line=String::new();
         let size=fs.min(r.w*0.072);
@@ -139,9 +141,10 @@ fn draw_upgrades(g:&Game){
     }
     center("Weapon rank 5 + Aura rank 3 = evolution",Rect::new(0.,h*0.76,w,h*0.08),fs*0.8,LIGHTGRAY);
 }
-fn draw_end(g:&Game){
+fn draw_end(g:&Game,world:&WorldArt){
     let w=screen_width();let h=screen_height();let fs=(h*0.041).clamp(14.,30.);
     draw_rectangle(0.,0.,w,h,Color::from_rgba(6,9,17,230));
+    world.icon(if g.phase==Phase::Victory{2}else{0},vec2(w*0.5,h*0.14),h*0.14);
     center(if g.phase==Phase::Victory{"ABSURDIA SURVIVED"}else{"RUN ENDED"},Rect::new(0.,h*0.22,w,h*0.15),fs*1.7,GOLD);
     center(&format!("Level {} | Kills {} | Survived {:02}:{:02}",g.player.level,g.kills,g.seconds()/60,g.seconds()%60),Rect::new(0.,h*0.42,w,h*0.10),fs,WHITE);
     center("Tap or press R to return to character selection",Rect::new(0.,h*0.60,w,h*0.10),fs*0.9,LIGHTGRAY);
@@ -152,9 +155,11 @@ fn numbered_choice()->Option<usize>{
 #[macroquad::main(config)]
 async fn main(){
     let art=CharacterArt::load();
+    let world=WorldArt::load();
     let mut run:Option<Game>=None;let mut seed=0u64;let mut accumulator=0.;let mut joystick=None;
     let mut dash_pending=false;let mut ult_pending=false;
     let settings = settings_path::controls_path();
+    let mut audio=GameAudio::load(settings.as_ref().map(|p|p.with_file_name("audio.v1"))).await;
     let mut notice: Option<(&str, f64, bool)> = None;
     let mut layout = match settings.as_deref().map(Layout::load_from) {
         Some(Ok(saved)) => saved,
@@ -167,6 +172,7 @@ async fn main(){
     let mut editor:Option<Editor>=None;
     loop{
         if let Some(e)=editor.as_mut(){
+            audio.music(false);
             if let Some(exit)=e.frame(){
                 if let Exit::Save(new_layout)=exit{
                     layout=new_layout;
@@ -179,15 +185,21 @@ async fn main(){
         }
         let click=tap();let number=numbered_choice();let c=Controls::screen(&layout);
         let can_edit=run.as_ref().map_or(true,|g|g.phase==Phase::Playing);
+        if can_edit {
+            if let Some(saved)=click.and_then(|p|audio.tap(p)){
+                notice=Some((if saved{"Audio saved"}else{"Audio session only"},get_time()+3.,saved));
+                next_frame().await;continue;
+            }
+        }
         if can_edit&&(is_key_pressed(KeyCode::F2)||click.is_some_and(|p|control_editor::entry_rect().contains(p))){
             editor=Some(Editor::new(layout));joystick=None;accumulator=0.;dash_pending=false;ult_pending=false;
             next_frame().await;continue;
         }
         if run.is_none(){
-            draw_select(&art);control_editor::draw_entry();
+            draw_select(&art,&world);control_editor::draw_entry();audio.draw();
             let pick=number.or_else(||click.and_then(|p|character_rects().iter().position(|r|r.contains(p))));
             if let Some(i)=pick.filter(|i|*i<CHARACTERS.len()){
-                seed=seed.wrapping_add(1);run=Some(Game::new(seed,CHARACTERS[i]));
+                audio.select();seed=seed.wrapping_add(1);run=Some(Game::new(seed,CHARACTERS[i]));
                 accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
             }
         }else{
@@ -199,26 +211,28 @@ async fn main(){
                         accumulator=(accumulator+get_frame_time().clamp(0.,0.10)).min(0.10);
                         while accumulator>=STEP&&g.phase==Phase::Playing{
                             g.tick(Input{movement:input.movement,dash:dash_pending,ultimate:ult_pending});
+                            audio.events(g.cues);
                             dash_pending=false;ult_pending=false;accumulator-=STEP;
                         }
-                        render(g,c,input,&art);
-                        if g.phase==Phase::Playing{control_editor::draw_entry();}
-                        if g.phase==Phase::Upgrade{draw_upgrades(g);accumulator=0.;joystick=None;}
-                        else if matches!(g.phase,Phase::Victory|Phase::Defeat){draw_end(g);}
+                        render(g,c,input,&art,&world);
+                        if g.phase==Phase::Playing{control_editor::draw_entry();audio.draw();}
+                        if g.phase==Phase::Upgrade{draw_upgrades(g,&world);accumulator=0.;joystick=None;}
+                        else if matches!(g.phase,Phase::Victory|Phase::Defeat){draw_end(g,&world);}
                     }
                     Phase::Upgrade=>{
-                        render(g,c,Input::default(),&art);draw_upgrades(g);
+                        render(g,c,Input::default(),&art,&world);draw_upgrades(g,&world);
                         let choice=number.or_else(||click.and_then(|p|upgrade_rects().iter().position(|r|r.contains(p))));
-                        if let Some(i)=choice{g.choose(i);}accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
+                        if let Some(i)=choice{if g.choose(i){audio.select();if g.phase==Phase::Upgrade{audio.events(g.cues);}}}accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
                     }
                     Phase::Defeat|Phase::Victory=>{
-                        render(g,c,Input::default(),&art);draw_end(g);
+                        render(g,c,Input::default(),&art,&world);draw_end(g,&world);
                         back=click.is_some()||is_key_pressed(KeyCode::R);
                     }
                 }
             }
-            if back{run=None;accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;}
+            if back{audio.select();run=None;accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;}
         }
+        audio.music(run.as_ref().is_some_and(|g|g.phase==Phase::Playing));
         if let Some((message,until,ok))=notice {
             if get_time()<until {
                 let w=screen_width();let h=screen_height();

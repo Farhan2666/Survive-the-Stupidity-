@@ -5,6 +5,10 @@ fn main() {
     println!("cargo:rerun-if-env-changed=STS_PYTHON");
     for path in [
         "../tools/prepare_character_assets.py",
+        "../tools/prepare_audio_assets.py",
+        "../assets/archives/STS_Asset_Batch_04.zip",
+        "../assets/archives/STS_Asset_Batch_05.zip",
+        "../assets/archives/STS_Asset_Batch_06.zip",
         "../assets/manifest.json",
         "../assets/archives/STS_Asset_Batch_01.zip",
         "../assets/archives/STS_Asset_Batch_03.zip.part01",
@@ -23,8 +27,11 @@ fn main() {
     let python = env::var_os("STS_PYTHON").unwrap_or_else(|| {
         if cfg!(windows) { "python".into() } else { "python3".into() }
     });
-    let status = Command::new(python)
+    let status = Command::new(&python)
         .arg(script).arg("--output").arg(&out)
         .status().expect("Python 3 is required to prepare original STS assets; set STS_PYTHON if needed");
-    assert!(status.success(), "Original STS character asset validation failed");
+    assert!(status.success(), "Original STS asset validation failed");
+    let status=Command::new(&python).arg(root.join("../tools/prepare_audio_assets.py"))
+        .arg("--output").arg(&out).status().expect("Audio asset generation failed to start");
+    assert!(status.success(),"Original STS audio generation failed");
 }

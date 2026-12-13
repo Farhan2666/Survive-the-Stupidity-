@@ -1,4 +1,9 @@
 # Changelog
+## v0.4.0-alpha / world-audio-01 — 2026-12-13
+- Confirmed previous Android and original audio generator CI passed.
+- Added actual runtime original world sprites (30), decorated arena, pickup, weapon/skill art and animated VFX presentation; three incomplete characters now display original static avatars.
+- Integrated native BGM and 11 event-driven cues with persisted separate volumes, cue regression tests and APK audio/art checks.
+- New compile, native packaging and physical QA pending. No claim of complete directional art or final sound quality.
 ## v0.3.0-alpha / audio-prep-01 — 2026-12-13
 - Confirmed art-01 asset audit, headless tests and desktop build passed; Android still in progress.
 - Added original 15-second loop and eleven event cue compositions rendered to deterministic PCM WAVs. Independent audio preview CI checks file validity and reproducibility; no runtime integration yet.

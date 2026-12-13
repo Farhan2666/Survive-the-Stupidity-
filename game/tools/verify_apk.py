@@ -4,12 +4,18 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
-# Validate that the exact original PNGs are present inside both native libraries.
+# Validate that the exact original PNG/WAV payloads are present inside both native libraries.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from prepare_character_assets import load_assets
+from prepare_audio_assets import generate
+from tempfile import TemporaryDirectory
 
 def verify(apk: Path) -> None:
     originals = load_assets()
+    with TemporaryDirectory() as directory:
+        root=Path(directory)
+        for item in generate(root):
+            originals[item["file"]]=(root/item["file"]).read_bytes()
     with ZipFile(apk) as z:
         bad = z.testzip()
         if bad is not None:
@@ -35,8 +41,8 @@ def verify(apk: Path) -> None:
             actual = struct.unpack_from("<H", data, 18)[0]
             if actual != machine:
                 raise ValueError(f"Unexpected ELF machine for {abi}: {actual}")
-            for name, png in originals.items():
-                if png not in data:
+            for name, payload in originals.items():
+                if payload not in data:
                     raise ValueError(f"Missing embedded original {name} in {abi}")
             print(f"Verified {abi}: {matches[0]} ({len(data):,} bytes), {len(originals)} original PNGs")
     print("APK payload checks passed.")

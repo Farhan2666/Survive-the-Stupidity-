@@ -4,7 +4,7 @@
   "archive_directory": "assets/archives/",
   "entry_count": 213,
   "entry_count_note": "Archive entries include previews, duplicates and metadata; not unique assets.",
-  "status": "Original archives retained; build-time verified extraction and embedded player art implemented.",
+  "status": "Original archives retained; verified extraction and embedded player/world art",
   "inspect_command": "python tools/index_assets.py --contains gemoy",
   "index_tool": "tools/index_assets.py",
   "batches": [
@@ -69,7 +69,7 @@
   ],
   "runtime_visual_validation": "Original Gemoy/Lurus sheet previews inspected; runtime/device QA pending.",
   "audio": {
-    "status": "Original audio generator added; preview CI pending; no runtime integration",
+    "status": "Audio generator CI passed; native gameplay integration implemented; new CI pending",
     "generator": "tools/prepare_audio_assets.py",
     "workflow": ".github/workflows/sts-audio.yml",
     "bgm_loops": 1,
@@ -78,7 +78,10 @@
     "sample_rate": 22050,
     "format": "mono PCM16 WAV",
     "source": "Original synthesized compositions; no external samples",
-    "artifact": "STS-Original-Audio-Preview"
+    "artifact": "STS-Original-Audio-Preview",
+    "runtime": "game/src/game_audio.rs",
+    "settings": "Persisted 100/50/0 BGM and SFX settings",
+    "triggers": "Explicit simulation events; playback rate-limited; menu/select cues"
   },
   "ci_artifact": "STS-Verified-Asset-Index",
   "runtime_integration": {
@@ -101,6 +104,26 @@
       }
     ],
     "preparation": "tools/prepare_character_assets.py",
-    "packaging": "Embedded unchanged PNGs in native executable; both ARM libraries checked by APK verifier."
+    "packaging": "Embedded unchanged PNGs in native executable; both ARM libraries checked by APK verifier.",
+    "world": {
+      "count": 30,
+      "original_batches": [
+        4,
+        5,
+        6
+      ],
+      "categories": {
+        "enemy_and_boss": 5,
+        "props": 8,
+        "vfx": 5,
+        "weapons": 5,
+        "ui": 5,
+        "pickups": 2
+      },
+      "renderer": "game/src/world_art.rs",
+      "floor": "Procedural tile-style decoration; not an original tileset",
+      "animation": "Enemy sprite bob and VFX playback; not hand-drawn enemy walk cycles"
+    },
+    "remaining_players": "Original static avatars shown for three incomplete directional sheets; no fake directions"
   }
 }

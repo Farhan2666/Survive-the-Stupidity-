@@ -126,10 +126,18 @@ impl MemeEvent{
 #[derive(Clone,Copy,Debug)]
 pub struct Effect{pub from:V,pub to:V,pub radius:f32,pub ttl:f32,pub ultimate:bool}
 #[derive(Clone,Debug)]
+/// Transient presentation events from the last fixed simulation step.
+#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
+pub struct Cues {
+    pub fire:bool, pub hit:bool, pub hurt:bool, pub xp:bool,
+    pub dash:bool, pub ultimate:bool, pub boss:bool, pub level:bool,
+    pub victory:bool, pub defeat:bool,
+}
 pub struct Game{
     pub player:Player,pub enemies:Vec<Enemy>,pub gems:Vec<Gem>,pub effects:Vec<Effect>,
     pub phase:Phase,pub ticks:u32,pub kills:u32,pub offers:[Upgrade;3],
     pub stupidity:f32,pub event:Option<MemeEvent>,pub event_left:f32,pub final_defeated:bool,
+    pub cues:Cues,
     rng:u64,spawn_cd:f32,boss_mask:u8
 }
 impl Game{
@@ -137,7 +145,7 @@ impl Game{
         player:Player::new(character),enemies:Vec::with_capacity(ENEMY_CAP),
         gems:Vec::with_capacity(GEM_CAP),effects:Vec::with_capacity(EFFECT_CAP),
         phase:Phase::Playing,ticks:0,kills:0,offers:[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power],
-        stupidity:0.,event:None,event_left:0.,final_defeated:false,rng:seed.max(1),spawn_cd:0.1,boss_mask:0
+        stupidity:0.,event:None,event_left:0.,final_defeated:false,cues:Cues::default(),rng:seed.max(1),spawn_cd:0.1,boss_mask:0
     }}
     pub fn seconds(&self)->u32{self.ticks/TICKS_PER_SECOND}
     fn random(&mut self)->f32{self.rng^=self.rng<<13;self.rng^=self.rng>>7;self.rng^=self.rng<<17;((self.rng>>40) as u32)as f32/16777216.}
@@ -146,13 +154,13 @@ impl Game{
         if self.effects.len()<EFFECT_CAP{self.effects.push(Effect{from,to,radius,ttl:if ultimate{0.45}else{0.15},ultimate});}
     }
     fn hit_area(&mut self,center:V,radius:f32,damage:f32){
-        for e in &mut self.enemies{if e.hp>0.&&(e.pos-center).length_sq()<=(radius+e.kind.radius()).powi(2){e.hp-=damage;}}
+        for e in &mut self.enemies{if e.hp>0.&&(e.pos-center).length_sq()<=(radius+e.kind.radius()).powi(2){e.hp-=damage;self.cues.hit=true;}}
     }
     fn hit_beam(&mut self,origin:V,dir:V,length:f32,width:f32,damage:f32){
         for e in &mut self.enemies{
             if e.hp<=0.{continue;}
             let d=e.pos-origin;let t=d.dot(dir);
-            if t>=0.&&t<=length+e.kind.radius()&&(d-dir*t).len()<=width+e.kind.radius(){e.hp-=damage;}
+            if t>=0.&&t<=length+e.kind.radius()&&(d-dir*t).len()<=width+e.kind.radius(){e.hp-=damage;self.cues.hit=true;}
         }
     }
     fn nearest(&self,range:f32)->Option<usize>{
@@ -167,6 +175,7 @@ impl Game{
         let origin=self.player.pos;let target=self.enemies[i].pos;
         let dir=(target-origin).unit();let dmg=self.player.damage();let evolved=self.player.build.evolved;
         let style=self.player.character.spec().style;
+        self.cues.fire=true;
         self.player.attack_cd=self.player.interval()*if self.event==Some(MemeEvent::AttackFrenzy){0.65}else{1.};
         match style{
             Style::Pulse|Style::Orbit=>{
@@ -184,7 +193,7 @@ impl Game{
                     let idx=self.enemies.iter().enumerate().filter(|(j,e)|e.hp>0.&&!hits.contains(&Some(*j))&&(e.pos-origin).length_sq()<=(range+e.kind.radius()).powi(2))
                         .min_by(|(_,a),(_,b)|(a.pos-origin).length_sq().total_cmp(&(b.pos-origin).length_sq())).map(|(j,_)|j);
                     let Some(j)=idx else{break};hits[slot]=Some(j);
-                    let to=self.enemies[j].pos;self.enemies[j].hp-=dmg;self.fx(origin,to,0.,false);
+                    let to=self.enemies[j].pos;self.enemies[j].hp-=dmg;self.cues.hit=true;self.fx(origin,to,0.,false);
                 }
             }
             Style::Ram=>{
@@ -195,13 +204,14 @@ impl Game{
     }
     fn ultimate(&mut self){
         if self.player.ultimate_charge<99.99{return;}
+        self.cues.ultimate=true;
         self.player.ultimate_charge=0.;
         let origin=self.player.pos;let damage=self.player.damage();let style=self.player.character.spec().style;
         match style{
             Style::Pulse=>{self.hit_area(origin,290.,damage*4.);self.fx(origin,origin,290.,true);self.player.hp=(self.player.hp+15.).min(self.player.max_hp);}
             Style::Beam=>{let dir=self.nearest(520.).map(|i|(self.enemies[i].pos-origin).unit()).filter(|v|v.len()>0.).unwrap_or(self.player.facing.vector());
                 self.hit_beam(origin,dir,520.,65.,damage*7.);self.fx(origin,origin+dir*520.,0.,true);}
-            Style::Volley=>{for e in &mut self.enemies{if (e.pos-origin).len()<=400.{e.hp-=damage*5.;}}
+            Style::Volley=>{for e in &mut self.enemies{if (e.pos-origin).len()<=400.{e.hp-=damage*5.;self.cues.hit=true;}}
                 self.fx(origin,origin,400.,true);}
             Style::Orbit=>{self.hit_area(origin,340.,damage*6.);self.fx(origin,origin,340.,true);self.player.invul=self.player.invul.max(1.5);}
             Style::Ram=>{let center=origin+self.player.facing.vector()*145.;self.hit_area(center,235.,damage*5.);
@@ -224,7 +234,7 @@ impl Game{
             let bit=1u8<<i;
             if secs>=*time&&self.boss_mask&bit==0{
                 let kind=if i==3{Kind::FinalBoss}else{Kind::Boss};
-                if self.spawn_enemy(kind){self.boss_mask|=bit;}
+                if self.spawn_enemy(kind){self.boss_mask|=bit;self.cues.boss=true;}
             }
         }
         if secs>=RUN_SECONDS{return;}
@@ -262,7 +272,7 @@ impl Game{
         while i<self.gems.len(){
             let d=pos-self.gems[i].pos;let distance=d.len();
             if distance<=18.{
-                let g=self.gems.swap_remove(i);self.player.xp=self.player.xp.saturating_add(g.value);
+                let g=self.gems.swap_remove(i);self.player.xp=self.player.xp.saturating_add(g.value);self.cues.xp=true;
             }else{if distance<=radius{self.gems[i].pos=self.gems[i].pos+d.unit()*(330.*STEP).min(distance);}i+=1;}
         }
     }
@@ -273,7 +283,7 @@ impl Game{
         let mut pool:Vec<Upgrade>=RANKED.iter().copied().filter(|u|self.player.build.rank(*u)<5).collect();
         if pool.len()<3{pool.extend(FALLBACK);}
         for i in 0..3{let j=self.random_index(pool.len());self.offers[i]=pool.swap_remove(j);}
-        self.phase=Phase::Upgrade;
+        self.phase=Phase::Upgrade;self.cues.level=true;
     }
     /// Only the current three offers can be chosen; gameplay and clock remain paused.
     pub fn choose(&mut self,index:usize)->bool{
@@ -329,10 +339,11 @@ impl Game{
             if (pos-e.pos).len()<=reach+1.{hurt=f32::max(hurt,if e.kind.boss(){e.kind.damage()*0.5}else{e.kind.damage()});}
         }
         if hurt>0.&&self.player.invul<=0.{
-            self.player.hp=(self.player.hp-hurt).max(0.);self.player.invul=0.50;
+            self.cues.hurt=true;self.player.hp=(self.player.hp-hurt).max(0.);self.player.invul=0.50;
         }
     }
     pub fn tick(&mut self,input:Input){
+        self.cues=Cues::default();
         if self.phase!=Phase::Playing{return;}
         self.ticks=self.ticks.saturating_add(1);
         self.event_tick();
@@ -345,6 +356,7 @@ impl Game{
             let mov=if raw.x.is_finite()&&raw.y.is_finite()&&raw.len()>0.12{raw.limit()}else{V::default()};
             if mov.len()>0.{p.facing=Direction::from_vector(mov);}
             if input.dash&&p.dash_cd<=0.&&p.dash_left<=0.{
+                self.cues.dash=true;
                 p.dash_dir=if mov.len()>0.{mov.unit()}else{p.facing.vector()};
                 p.dash_left=0.20;p.dash_cd=DASH_CD;p.invul=p.invul.max(0.28);
             }
@@ -364,8 +376,8 @@ impl Game{
             self.player.aura_cd=0.80;self.hit_area(origin,radius,7.+rank*6.);self.fx(origin,origin,radius,false);
         }
         self.reap();self.enemy_tick();self.collect();
-        if self.player.hp<=0.{self.phase=Phase::Defeat;return;}
-        if self.seconds()>=RUN_SECONDS&&self.final_defeated{self.phase=Phase::Victory;return;}
+        if self.player.hp<=0.{self.phase=Phase::Defeat;self.cues.defeat=true;return;}
+        if self.seconds()>=RUN_SECONDS&&self.final_defeated{self.phase=Phase::Victory;self.cues.victory=true;return;}
         self.offer_if_ready();
     }
 }
@@ -377,3 +389,36 @@ pub mod control_layout;
 
 // Pure, deterministic mapping for the original sprite sheets.
 pub mod character_frames;
+
+#[cfg(test)]
+mod cue_tests {
+    use super::*;
+    #[test]
+    fn dash_cue_only_when_dash_is_accepted() {
+        let mut g=Game::new(1,Character::PakGemoy);
+        g.tick(Input{dash:true,..Input::default()});
+        assert!(g.cues.dash);
+        g.tick(Input{dash:true,..Input::default()});
+        assert!(!g.cues.dash);
+        g.phase=Phase::Upgrade;
+        g.tick(Input::default());
+        assert_eq!(g.cues,Cues::default());
+    }
+    #[test]
+    fn pickup_and_level_are_real_simulation_events() {
+        let mut g=Game::new(1,Character::PakGemoy);
+        g.gems.push(Gem{pos:g.player.pos,value:g.player.xp_goal()});
+        g.tick(Input::default());
+        assert!(g.cues.xp && g.cues.level);
+        assert_eq!(g.phase,Phase::Upgrade);
+    }
+    #[test]
+    fn ultimate_cue_requires_full_charge() {
+        let mut g=Game::new(1,Character::PakLurus);
+        g.tick(Input{ultimate:true,..Input::default()});
+        assert!(!g.cues.ultimate);
+        g.player.ultimate_charge=100.;
+        g.tick(Input{ultimate:true,..Input::default()});
+        assert!(g.cues.ultimate);
+    }
+}
