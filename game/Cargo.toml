@@ -31,6 +31,13 @@ fullscreen = true
 [package.metadata.android.activity_attributes]
 "android:screenOrientation" = "sensorLandscape"
 
+# cargo-quad-apk uses root package_name/label only when the binary name
+# matches the Cargo package name. The sts binary needs an explicit override.
+[[package.metadata.android.bin]]
+name = "sts"
+package_name = "com.sts.survivethestupidity"
+label = "Survive the Stupidity"
+
 [profile.release]
 opt-level = 3
 lto = "thin"
