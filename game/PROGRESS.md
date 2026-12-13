@@ -1,4 +1,10 @@
-# Development checkpoint: v0.1.0 Foundation + Android CI
+# Development checkpoint: v0.2.0 Inventory and Progression
+- [x] Implement 12-slot bag, item-specific stack limits, atomic add/remove, and full-bag pickup protection.
+- [x] Implement energy drinks, five-rank weapon/armor upgrades, and talent points with power/vitality/agility.
+- [x] Connect equipment and talent modifiers to combat, health, stamina, and movement.
+- [x] Implement pause inventory menu, touch and keyboard actions, item counts, and upgrade cost feedback.
+- [x] Add eight regression tests (18 total); execution pending on new branch.
+- [ ] Verify v0.2.0 compilation and Android CI before merging.
 - [x] Add Rust crate with isolated deterministic simulation and optional Macroquad client.
 - [x] Implement 8-direction facing and normalized analog movement, walls, stamina recovery.
 - [x] Implement directional attack, area skill, cooldown, health and medkit use.
@@ -14,6 +20,6 @@
 - [ ] Verify multitouch, pause/resume, rotation, 60 FPS performance on physical Android.
 - [ ] Commit verified Cargo.lock after first successful Android run. Packager source revision and NDK already pinned.
 - [ ] Validate archived art metadata and bind animation state/direction to actual sprites.
-- [ ] Implement real map, navigation, inventory/equipment, story, NPC, save, settings and audio.
+- [ ] Implement real map, navigation, richer equipment/items, story, NPC, save, settings and audio.
 - [ ] Merge to main only after complete Android workflow verification.
 Existing asset batches are not modified. Do not mark pending checks as passed.

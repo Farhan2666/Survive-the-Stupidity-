@@ -116,7 +116,7 @@ jobs:
           test -s "$unsigned"
           mkdir -p dist
           aligned="$RUNNER_TEMP/sts-aligned.apk"
-          apk=dist/Survive-the-Stupidity-v0.1.0-Android-Alpha.apk
+          apk=dist/Survive-the-Stupidity-v0.2.0-Android-Alpha.apk
           "$tools/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
           umask 077
           key="$RUNNER_TEMP/sts-test-signing.jks"
@@ -169,8 +169,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="android-v0.1.0-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="android-v0.2.0-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" dist/*.apk dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease \
-            --title "STS Android v0.1.0 Foundation (build $GITHUB_RUN_NUMBER)" \
+            --title "STS Android v0.2.0 Inventory (build $GITHUB_RUN_NUMBER)" \
             --notes "Diagnostic alpha with debug shapes. Automated Rust tests and APK checks passed. Physical device performance is not yet verified. A stable signing certificate is required for in-place upgrades."

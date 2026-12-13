@@ -3,7 +3,7 @@
 The workflow at .github/workflows/sts-android.yml mirrors the tested development pattern
 of There Is No Tomorrow, but builds native Rust instead of a WebView.
 
-1. Push game changes to dev/rust-foundation. The workflow checks and builds desktop Rust
+1. Push game changes to a dev/* branch. The workflow checks and builds desktop Rust
    and runs simulation unit tests.
 2. The Android job installs SDK 35, NDK 28.2.13676358, JDK 17, Rust 1.95.0 and a pinned
    source revision of hoklims/cargo-quad-apk (a third-party compatibility fork of the

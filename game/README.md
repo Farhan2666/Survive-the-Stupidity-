@@ -1,4 +1,4 @@
-# STS Rust foundation v0.1.0
+# STS Rust v0.2.0 - inventory and progression
 
 An engine-independent survival roguelite simulation and a Macroquad diagnostic client.
 This is not the finished game or a production visual build. Existing archives remain unchanged.
@@ -14,9 +14,11 @@ cargo run --release
 ```
 
 Keyboard: WASD/arrows, Shift to run, Space to attack, Q for area skill, E to consume
-medkit, R to restart after death. Touch: left joystick and independent right-hand
+medkit, R to restart after death, I to open/close the paused bag. Touch: left joystick and independent right-hand
 buttons; multi-touch capture holds the joystick finger until released. Run in landscape
 for the intended test layout. Button position customization is not implemented.
+
+Inventory: tap medkits or energy drinks to consume; scrap buys five levels of weapon and armor. Every level grants a talent point to spend on power, vitality or agility. Full bags do not consume world drops. The run freezes while the inventory is open.
 
 ## Android build experiment
 Install Docker and follow https://macroquad.rs/articles/android/.
@@ -43,8 +45,8 @@ cannot resolve dependencies. This project does not include production signing ke
   story/NPCs, item equipment, character selection, real sprites and audio remain open.
 
 ## Validation checklist
-Ten unit tests cover the movement octants, normalized speed, collision, stamina recovery,
+Eighteen unit tests cover the movement octants, normalized speed, collision, stamina recovery,
 healing, combat/XP, boss spawning, deterministic spawn, pickup/level and death.
-They are authored but not yet executed in the authoring environment (no Rust toolchain).
+The original ten passed CI; the eight new regressions require verification on the v0.2.0 branch.
 First CI/desktop check is a required gate before merge to main. Android touch layout,
 pause/resume, rotation, sound, and profiling require real-device tests.
