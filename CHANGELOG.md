@@ -1,3 +1,9 @@
+## v0.4.1-alpha / orientation-mastery-01 — 2026-12-13
+- Fixed previous failed core compile (duplicate Cues derives; restored Game Clone/Debug).
+- Corrected Macroquad world camera Y orientation, edge clamping and dash facing; added camera/dash regression tests.
+- Added feet-based actor sorting, touch skill progress rings, versioned persisted run profile and reward UI with Mastery and Meme Points earned.
+- New tests and APK verification pending; original art/audio preserved and main unchanged.
+
 # Changelog
 ## v0.4.0-alpha / world-audio-01 — 2026-12-13
 - Confirmed previous Android and original audio generator CI passed.

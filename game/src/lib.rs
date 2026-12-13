@@ -9,7 +9,7 @@ pub const HEIGHT:f32=1800.;
 pub const ENEMY_CAP:usize=180;
 pub const GEM_CAP:usize=400;
 const EFFECT_CAP:usize=96;
-const DASH_CD:f32=3.2;
+pub const DASH_CD:f32=3.2;
 const BOSS_TIMES:[u32;4]=[300,600,900,1140];
 
 #[derive(Clone,Copy,Debug,Default,PartialEq)]
@@ -125,7 +125,6 @@ impl MemeEvent{
 }
 #[derive(Clone,Copy,Debug)]
 pub struct Effect{pub from:V,pub to:V,pub radius:f32,pub ttl:f32,pub ultimate:bool}
-#[derive(Clone,Debug)]
 /// Transient presentation events from the last fixed simulation step.
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub struct Cues {
@@ -133,6 +132,7 @@ pub struct Cues {
     pub dash:bool, pub ultimate:bool, pub boss:bool, pub level:bool,
     pub victory:bool, pub defeat:bool,
 }
+#[derive(Clone,Debug)]
 pub struct Game{
     pub player:Player,pub enemies:Vec<Enemy>,pub gems:Vec<Gem>,pub effects:Vec<Effect>,
     pub phase:Phase,pub ticks:u32,pub kills:u32,pub offers:[Upgrade;3],
@@ -361,7 +361,7 @@ impl Game{
                 p.dash_left=0.20;p.dash_cd=DASH_CD;p.invul=p.invul.max(0.28);
             }
             let old=p.pos;
-            if p.dash_left>0.{p.pos=bound(old+p.dash_dir*(620.*STEP),15.);p.dash_left=(p.dash_left-STEP).max(0.);}
+            if p.dash_left>0.{p.facing=Direction::from_vector(p.dash_dir);p.pos=bound(old+p.dash_dir*(620.*STEP),15.);p.dash_left=(p.dash_left-STEP).max(0.);}
             else{p.pos=bound(old+mov*((p.character.spec().speed+p.build.speed as f32*7.)*STEP),15.);}
             p.moving=(p.pos-old).len()>0.01;
             if p.moving{p.animation_clock+=STEP;}else{p.animation_clock=0.;}
@@ -389,6 +389,9 @@ pub mod control_layout;
 
 // Pure, deterministic mapping for the original sprite sheets.
 pub mod character_frames;
+pub mod profile;
+#[cfg(feature="client")]
+pub mod view_camera;
 
 #[cfg(test)]
 mod cue_tests {

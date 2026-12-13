@@ -97,3 +97,13 @@ fn advance(g:&mut Game,n:usize,input:Input){for _ in 0..n{g.tick(input);}}
     let mut a=game();let mut b=game();advance(&mut a,90,Input::default());advance(&mut b,90,Input::default());
     assert_eq!(a.enemies.len(),b.enemies.len());assert_eq!(a.enemies[0].pos,b.enemies[0].pos);
 }
+
+#[test]
+fn dash_sprite_facing_follows_actual_dash_movement(){
+    let mut g=game();
+    g.tick(Input{movement:V::new(1.,0.),dash:true,..Input::default()});
+    let p=g.player.pos;
+    g.tick(Input{movement:V::new(0.,-1.),..Input::default()});
+    assert_eq!(g.player.facing,Direction::E);
+    assert!(g.player.pos.x>p.x && (g.player.pos.y-p.y).abs()<0.001);
+}

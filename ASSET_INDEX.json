@@ -67,9 +67,9 @@
       "frames_per_direction": 16
     }
   ],
-  "runtime_visual_validation": "Original Gemoy/Lurus sheet previews inspected; runtime/device QA pending.",
+  "runtime_visual_validation": "Camera Y inversion corrected in v0.4.1 source; matrix regression tests added. Device QA pending.",
   "audio": {
-    "status": "Audio generator CI passed; native gameplay integration implemented; new CI pending",
+    "status": "Audio generator CI passed; world-audio-01 core compile failed before Android; derives corrected in v0.4.1; new CI pending",
     "generator": "tools/prepare_audio_assets.py",
     "workflow": ".github/workflows/sts-audio.yml",
     "bgm_loops": 1,
