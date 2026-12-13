@@ -20,3 +20,6 @@ The three missing player walk sheets are now generated draft rigs (384 cells tot
 
 ## v0.5.3 combat audio checkpoint
 Ten Art types now have separate synthesized launch and impact cues (20 new WAVs, 31 SFX overall). Runtime uses the existing deterministic Art event masks, including shared weapons and Mio, with bounded playback. Audio CI, APK embedding and device listening still need verification. No new cast, ultimate or companion sprites claimed.
+
+## v0.5.4 rear-direction checkpoint
+All five characters retain eight mapped walk directions. Bang Migas and Si Traktor rear diagonals now use inverse-sampled original back pixels with matching side-profile silhouette depth. Derived rear-view improvements, not final hand-authored sprites. Cast/ultimate/companion art unchanged. Device QA pending.

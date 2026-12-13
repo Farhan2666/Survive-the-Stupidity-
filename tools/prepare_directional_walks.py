@@ -1,8 +1,9 @@
 """Draft directional walk atlases made from the original Batch 03 pose pixels.
 
 No new dependency, network access, portrait replacement, or whole-sprite rotation.
-Original directions are kept. W is mirrored from E and missing rear diagonals
-are asymmetric back-view drafts. These need visual QA and later hand-authored art.
+Original directions are kept. W is mirrored from E; missing rear diagonals
+use inverse pixel sampling of the original north pose and east silhouette.
+Derived art still needs visual QA.
 """
 import math
 import struct
@@ -88,20 +89,38 @@ def _mirror(rows):
     return [b"".join(row[x:x+4] for x in range((CELL-1)*4,-1,-4)) for row in rows]
 
 
-def _rear_draft(back, sign):
-    # Preserve the character's own back-facing hair, clothes and skin pixels.
-    # A mild rear-three-quarter silhouette offset, never a front-facing flip.
+def _bounds(row):
+    xs = [x for x in range(CELL) if row[4*x+3] > 0]
+    return (xs[0], xs[-1]) if xs else None
+
+
+def _rear_three_quarter(back, east, sign):
+    """Use original rear pixels with the matching profile's silhouette depth.
+
+    Inverse nearest sampling preserves pixel colors and avoids holes caused by
+    forward compression. Taper the perspective offset to the original feet.
+    """
+    if sign not in (-1, 1):
+        raise ValueError("Rear direction sign must be -1 or 1")
     result = []
-    for y,row in enumerate(back):
+    for y, row in enumerate(back):
+        bounds = _bounds(row)
         out = bytearray(CELL*4)
-        for x in range(CELL):
-            pixel = row[x*4:x*4+4]
-            if not pixel[3]:
-                continue
-            amount = 5 if y < 62 else 3 if y < 90 else 1
-            tx = 64+round((x-64)*.92)+sign*amount
-            if 0 <= tx < CELL:
-                out[tx*4:tx*4+4] = pixel
+        if bounds is None:
+            result.append(bytes(out))
+            continue
+        lo, hi = bounds
+        width = hi-lo+1
+        profile = _bounds(east[y])
+        depth = profile[1]-profile[0]+1 if profile else width*.72
+        shift = abs((profile[0]+profile[1])*.5-64.) if profile else 0.
+        taper = max(0., min(1., (120-y)/38.))
+        projected = max(1, min(CELL, round(width*(1-.26*taper)+depth*.26*taper)))
+        center = (lo+hi)*.5 + sign*taper*max(1., min(5., 2.+shift*.25))
+        left = max(0, min(CELL-projected, round(center-(projected-1)*.5)))
+        for dx in range(projected):
+            sx = lo + min(width-1, int((dx+.5)*width/projected))
+            out[4*(left+dx):4*(left+dx)+4] = row[4*sx:4*sx+4]
         result.append(bytes(out))
     return result
 
@@ -191,8 +210,10 @@ def generate_walk(png, meta, character):
         poses[direction] = rows[row*CELL:(row+1)*CELL]
     if "W" not in poses:
         poses["W"] = _mirror(poses["E"])
-        poses["NE"] = _rear_draft(poses["N"],1)
-        poses["NW"] = _rear_draft(poses["N"],-1)
+        poses["NE"] = _rear_three_quarter(poses["N"],poses["E"],1)
+        poses["NW"] = _rear_three_quarter(poses["N"],poses["E"],-1)
+    if len({b"".join(poses[name]) for name in DIRS}) != len(DIRS):
+        raise ValueError(f"{character}: duplicate directional poses")
     atlas = []
     for direction,name in enumerate(DIRS):
         frames = [_stride(poses[name],direction,f) for f in range(FRAMES)]

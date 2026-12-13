@@ -39,6 +39,23 @@ mod tests {
     }
 
     #[test]
+    fn every_character_has_a_complete_cycle_in_all_eight_directions() {
+        let dirs = [Direction::N, Direction::NE, Direction::E, Direction::SE,
+                    Direction::S, Direction::SW, Direction::W, Direction::NW];
+        for (character, count) in [(Character::PakGemoy, 14u32), (Character::PakLurus, 15),
+            (Character::MasPisang, 16), (Character::BangMigas, 16), (Character::SiTraktor, 16)] {
+            for (row, facing) in dirs.iter().copied().enumerate() {
+                for col in 0..count {
+                    assert_eq!(walk_cell(character, facing, (col as f32 + 0.5)*FRAME_SECONDS, true),
+                               Some((col, row as u32)));
+                }
+                assert_eq!(walk_cell(character, facing, (count as f32 + 0.5)*FRAME_SECONDS, true),
+                           Some((0, row as u32)));
+            }
+        }
+    }
+
+    #[test]
     fn frame_counts_wrap_without_inventing_frames() {
         assert_eq!(walk_cell(Character::PakGemoy, Direction::S, 1.10, true), Some((13, 4)));
         assert_eq!(walk_cell(Character::PakGemoy, Direction::S, 1.13, true), Some((0, 4)));

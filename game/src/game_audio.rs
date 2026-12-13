@@ -70,7 +70,7 @@ impl GameAudio{
         let now=get_time();
         if now-self.last[i]<cooldown(i){return false;}
         self.last[i]=now;
-        let gain=match i{1=>0.28,2=>0.22,4=>0.38,11..=>if (i-11)%2==0{0.31}else{0.26},_=>0.64};
+        let gain=match i{1=>0.28,2=>0.22,4=>0.38,11.. =>if (i-11)%2==0{0.31}else{0.26},_=>0.64};
         play_sound(&self.effects[i],PlaySoundParams{looped:false,volume:gain*self.levels.sfx as f32/100.});
         true
     }

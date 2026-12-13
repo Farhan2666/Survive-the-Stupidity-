@@ -67,7 +67,7 @@
       "frames_per_direction": 16
     }
   ],
-  "runtime_visual_validation": "v0.5.1 CI 49087160635 passed; physical device QA pending.",
+  "runtime_visual_validation": "v0.5.3 audio CI passed; desktop CI failed on game_audio.rs range token; fixed in v0.5.4, new build pending.",
   "audio": {
     "status": "v0.5.3 adds 20 distinct synthesized combat cues; generation, build and actual-device listening checks pending.",
     "generator": "tools/prepare_audio_assets.py",
@@ -135,9 +135,10 @@
       "directions": 8,
       "frames_per_direction": 16,
       "cells": 384,
-      "source": "Verified Batch 03 static poses; separate leg motion, upper-body bob, fixed 64/120 anchor. Mas Pisang 8 original directions; Bang Migas and Si Traktor 5 original, W mirrored, NE/NW rear silhouette drafts.",
-      "qa": "Generation, CI, actual-device and visual review pending; not hand-drawn final walk art."
-    }
+      "source": "Verified Batch 03 poses; 16 frames per direction. Mas Pisang uses 8 original poses; Bang Migas and Si Traktor use 5 original poses, mirrored W, and NE/NW inverse-sampled from original N and E silhouettes. Derived rear art is not hand-authored.",
+      "qa": "v0.5.4 generation and all 40 runtime row checks pending CI; physical visual QA pending."
+    },
+    "walk_review_artifact": "STS-All-Five-8-Direction-Walks-v0.5.4"
   },
   "combat_atlases": {
     "generator": "game/tools/prepare_combat_assets.py",

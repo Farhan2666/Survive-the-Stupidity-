@@ -1,3 +1,8 @@
+# v0.5.4-alpha / rear-direction-02
+- Improved four rear diagonal walk cycles for Bang Migas and Si Traktor using original rear/profile pixels and inverse sampling.
+- Added exhaustive 40-direction frame mapping regression and all-five atlas CI artifact; corrected audio range syntax and version filenames.
+- CI and device QA pending. Derived rear art is not hand-authored.
+
 # v0.5.3-alpha / combat-audio-01
 - Added ten distinct launch/impact WAV pairs, explicit Art-mask routing, bounded and rotating playback, and generation/mapping checks; existing UI, music, generic fallback and settings preserved.
 - Build and device audio review pending. No changes to gameplay balance or player locomotion.
