@@ -1,4 +1,8 @@
 # Changelog
+## v0.3.0-alpha / audio-prep-01 — 2026-12-13
+- Confirmed art-01 asset audit, headless tests and desktop build passed; Android still in progress.
+- Added original 15-second loop and eleven event cue compositions rendered to deterministic PCM WAVs. Independent audio preview CI checks file validity and reproducibility; no runtime integration yet.
+- Preserve active Android workflow and original art. Listening and device QA pending.
 ## v0.3.0-alpha / art-01 — 2026-12-13
 - Connected five original portraits and two verified eight-direction walk sheets, using original PNGs, nearest sampling and source frame timing/anchor.
 - Added build-time archive and frame validation, three pure mapping tests, and exact embedded PNG checks in both Android libraries.

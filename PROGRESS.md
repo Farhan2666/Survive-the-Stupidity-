@@ -1,7 +1,7 @@
-# STS checkpoint: v0.3.0-alpha / art-01
+# STS checkpoint: v0.3.0-alpha / audio-prep-01
 Branch: dev/roguelite-core. Main untouched.
-Parent controls-02: edfefeaf16ba6badc05d0153937a351df9eaa408. Run 49077522847 asset audit and headless tests passed; desktop/Android full result was not yet complete when work began. Verified catalogue artifact 16660269645 contains 213 original archive entries.
-- Inspected both original Batch 03 walk sheets and JSON metadata. Gemoy 14 and Lurus 15 frames per direction, 8 directions, 128px cells, 80ms timing, anchor [64,120]. No invented frames.
-- Implemented five original Batch 01 portraits and two real directional walk sheets using nearest-filtered embedded PNG textures; direction and animation clock driven by existing deterministic core. Idle uses first facing frame; three other players and enemy/stage art still diagnostic.
-- Build-time Python extraction verifies source archive hashes, entry counts, PNG dimensions and every frame rectangle. Headless core remains asset-independent. Three pure mapping tests added; APK verifier checks all seven exact PNGs in both ARM native libraries.
-- Previous persistent control layout and gameplay unchanged. New compile, Android packaging, physical QA and audio still pending. Do not merge main until checks pass.
+- Parent art-01: 1f9df108d92264c6203d4c936ae14693ee82da59. Run 49077849807: asset validation, deterministic core tests and desktop release build passed. Android packager installation in progress; APK not verified.
+- Added original deterministic 15-second arcade BGM loop and 11 game event sound cues as a reproducible Python WAV generator; no third-party samples or downloads. Separate audio CI generates preview WAVs and verifies format, sample counts, peaks, zero endpoints and reproducibility. New audio CI not yet verified.
+- Audio is PREPARATION ONLY; not connected to gameplay, volume controls or APK yet. Independent workflow avoids cancelling ongoing Android CI. Original asset archives and runtime remain unchanged.
+- Prior art-01: five original portraits, Gemoy 14 and Lurus 15 walk frames in eight directions, embedded PNG verification and frame mapping tests. Three other players, enemies and stage art still incomplete.
+- Device QA, FPS, audio listening, Android audio lifecycle and runtime integration pending. Do not merge main.

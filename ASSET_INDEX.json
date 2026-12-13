@@ -68,7 +68,18 @@
     }
   ],
   "runtime_visual_validation": "Original Gemoy/Lurus sheet previews inspected; runtime/device QA pending.",
-  "audio": "No runtime audio integrated yet.",
+  "audio": {
+    "status": "Original audio generator added; preview CI pending; no runtime integration",
+    "generator": "tools/prepare_audio_assets.py",
+    "workflow": ".github/workflows/sts-audio.yml",
+    "bgm_loops": 1,
+    "loop_seconds": 15,
+    "sfx_count": 11,
+    "sample_rate": 22050,
+    "format": "mono PCM16 WAV",
+    "source": "Original synthesized compositions; no external samples",
+    "artifact": "STS-Original-Audio-Preview"
+  },
   "ci_artifact": "STS-Verified-Asset-Index",
   "runtime_integration": {
     "portraits": {

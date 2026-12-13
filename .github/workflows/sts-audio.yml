@@ -1,0 +1,26 @@
+name: STS Original Audio Assets
+on:
+  push:
+    branches: ['dev/roguelite-core']
+    paths:
+      - 'tools/prepare_audio_assets.py'
+      - '.github/workflows/sts-audio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and verify original audio
+        run: python3 tools/prepare_audio_assets.py --output "$RUNNER_TEMP/sts-audio" --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STS-Original-Audio-Preview
+          path: ${{ runner.temp }}/sts-audio/
+          if-no-files-found: error
+          retention-days: 30
