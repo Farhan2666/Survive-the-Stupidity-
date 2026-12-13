@@ -17,3 +17,6 @@ This is an asset-only delivery. No runtime renderer, collision system, skills, d
 - Original ZIP: `assets/archives/STS_Enemy_Asset_Pack_V1.zip`.
 - Three fictional enemy types: mahasiswa, ojol, masyarakat. Three transparent 1664x1024 atlases; 13 columns x 8 directions, 128x128 cells, 312 total walk cells. N, NE, E, SE, S, SW, W, NW; foot anchor (64,120); 12 FPS proposed.
 - ZIP and per-atlas checksums verified locally. Restore using the same command above. This is an archive-only checkpoint; preview GIF is not a runtime asset. No separate idle, run, attack, hurt or death art. Integrate and visually test without changing player sprites, map navigation or combat behavior.
+
+## Enemy animation V2
+- Reconstruct `STS_Enemy_Asset_Pack_V2.zip` using the existing restoration tool; nine ordered binary chunks are registered in the manifest. V2 preserves original walk atlases and adds idle, run, attack, hurt and death, with per-state metadata and QA. Runtime integration remains pending; do not imply APK changes.

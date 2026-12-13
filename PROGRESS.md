@@ -1,3 +1,6 @@
+## Asset division / enemy-animation-v2
+- Archived V2 (7,225,078 bytes, 27 entries) as nine ordered Git blobs with archive SHA-256 and per-part Git hashes. Three enemy types, 18 RGBA atlases, 1,584 frame slots (1,272 additional), 8 directions, 128x128 cells, anchor (64,120). Original V1 walks retained byte-for-byte. Idle/run/attack/hurt/death derived through pixel-grid retargeting and articulated arm drawing; technical local checks passed, not independently hand-painted or visually validated in-game. No runtime, gameplay or APK changes. Restore via `python tools/restore_new_asset_packs.py --output restored_assets`.
+
 ## Asset division / enemy-walk-v1
 - Archived the original STS_Enemy_Asset_Pack_V1.zip (2,080,381 bytes; 10 entries). Local ZIP CRC, three 1664x1024 RGBA atlases and per-atlas manifest SHA-256 checks passed. Each enemy (mahasiswa, ojol, masyarakat) has 13 walk cells per direction, 8 directions, 104 cells per type, 312 total. Cell size 128x128, foot anchor (64,120), proposed 12 FPS. Walking draft only: no independently authored idle/run/attack/hurt/death; visual motion quality and runtime integration pending. No gameplay, existing character assets, collision, signing or APK changes.
 

@@ -217,6 +217,64 @@
       ],
       "walk_fps": 12,
       "status": "Original walking draft archived; runtime integration and visual QA pending; idle/run/attack/hurt/death not separately authored"
+    },
+    "enemy_v2": {
+      "archive": "STS_Enemy_Asset_Pack_V2.zip",
+      "storage": "9 ordered checked-in blobs; restore_new_asset_packs.py",
+      "types": [
+        "mahasiswa",
+        "ojol",
+        "masyarakat"
+      ],
+      "atlases": 18,
+      "frame_size": [
+        128,
+        128
+      ],
+      "anchor_px": [
+        64,
+        120
+      ],
+      "directions": 8,
+      "direction_order": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "states": {
+        "idle": {
+          "frames": 8,
+          "fps": 7
+        },
+        "walk": {
+          "frames": 13,
+          "fps": 12
+        },
+        "run": {
+          "frames": 13,
+          "fps": 18
+        },
+        "attack": {
+          "frames": 14,
+          "fps": 18
+        },
+        "hurt": {
+          "frames": 6,
+          "fps": 15
+        },
+        "death": {
+          "frames": 12,
+          "fps": 13
+        }
+      },
+      "total_frame_slots": 1584,
+      "additional_frame_slots": 1272,
+      "status": "Archived V2 retargeted motion draft; V1 walk preserved; runtime, visual and device QA pending"
     }
   },
   "shared_vfx_runtime": {

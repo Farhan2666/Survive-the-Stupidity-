@@ -100,5 +100,58 @@
         "git_blob_sha": "80e8fe9916c1aadd50b54f99582f9e078a329022"
       }
     ]
+  },
+  {
+    "name": "STS_Enemy_Asset_Pack_V2.zip",
+    "bytes": 7225078,
+    "sha256": "c8d69c4f21ce7cd2c1699e3ccbc6c2ab1ec191129405672cb92decdf8679dbbb",
+    "zip_entries": 27,
+    "files": [
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part01",
+        "bytes": 900000,
+        "git_blob_sha": "967f2e1886d2dee44e240efcc1cfd29b70abe577"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part02",
+        "bytes": 900000,
+        "git_blob_sha": "f4f2721f76a1a2d5b34a499ff04a7149b28543e3"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part03",
+        "bytes": 900000,
+        "git_blob_sha": "63d247ae0940d1569b81bb46a963a2f305388f60"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part04",
+        "bytes": 900000,
+        "git_blob_sha": "05c5de82d82c328c60f40d12cb1eed7fe7745ba6"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part05",
+        "bytes": 900000,
+        "git_blob_sha": "5e1432c723ad4858c70e0f6fba5edf4afbdd962a"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part06",
+        "bytes": 900000,
+        "git_blob_sha": "a28813d9cc2da8d7a109c9a5e4cb1f2d610e82c7"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part07",
+        "bytes": 900000,
+        "git_blob_sha": "3fa04b3156918183c24ea7445e611d369c299193"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part08",
+        "bytes": 900000,
+        "git_blob_sha": "501aa84431ecc48d44b321ffae5625c02cc8a883"
+      },
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V2.zip.part09",
+        "bytes": 25078,
+        "git_blob_sha": "199781b778391e0d133a5546bfc105aecef66492"
+      }
+    ]
   }
 ]

@@ -22,3 +22,5 @@ Check avatar-motion-polish-02 CI and new atlas artifact, then test actual Androi
 - Enemy walking V1: restore and verify the new archive; integrate three shared atlases with eight-way velocity-based playback and foot anchor while preserving existing enemy archetypes, AI, collision, pacing and bosses. Add regression checks for atlas cells/direction mapping and Android payload; review actual motion and dense-wave FPS. Remaining enemy animation states require separate art. Do not release before physical Android QA.
 
 - Verify launcher icon in next Android CI and on physical device; retain existing signing requirements.
+
+- Enemy V2 supersedes V1 for runtime integration: restore verified V2 archive, use per-type animation.json and state atlases, preserve existing AI/collision/bosses/damage timing. Replace ordinary zombie visuals with mahasiswa, ojol and masyarakat; direction from movement/locked attack facing, shared textures, state transitions, non-looping hurt/attack/death. Validate all 18 textures and APK payloads, Android dense-wave FPS and motion before release. Preview art and generator are QA only.
