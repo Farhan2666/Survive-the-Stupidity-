@@ -20,6 +20,8 @@ required-features = ["client"]
 [package.metadata.android]
 package_name = "com.sts.survivethestupidity"
 label = "Survive the Stupidity"
+res = "android/res"
+icon = "@mipmap/ic_launcher"
 build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
 android_version = 35
 target_sdk_version = 34

@@ -116,3 +116,5 @@ Baseline CI 49092859831 passed. Actual atlas audit found 15 unique of 16 slots i
 
 ## Open Arena XL navigation fix
 - Replace greedy obstacle corner steering with shared exact visibility-graph distance fields and cached legal waypoint pursuit; respect all five enemy radii, project unreachable boss targets, preserve scenery collision and prevent blocked contact. Expand navigation regression tests; CI/device verification pending.
+
+- Android launcher: custom STS pixel-art icon, packager metadata and APK resource verification.

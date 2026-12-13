@@ -211,6 +211,16 @@ jobs:
           grep -Fx "sdkVersion:'23'" dist/badging.txt
           grep -Fx "targetSdkVersion:'34'" dist/badging.txt
           grep -F "launchable-activity:" dist/badging.txt
+          grep -E "^application-icon-[0-9]+:.*ic_launcher\.png" dist/badging.txt
+          python3 - "$apk" <<'PY'
+          import struct, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              icons = [n for n in z.namelist() if n.startswith("res/") and n.endswith("/ic_launcher.png")]
+              assert icons, "Missing STS launcher PNG in APK"
+              for name in icons:
+                  data = z.read(name)
+                  assert data.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II", data[16:24]) == (96, 96), name
+          PY
           "$tools/aapt" dump permissions "$apk" | tee dist/permissions.txt
           "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > dist/manifest.txt
           python3 game/tools/check_android_manifest.py dist/badging.txt dist/permissions.txt dist/manifest.txt

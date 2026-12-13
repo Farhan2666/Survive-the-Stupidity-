@@ -20,3 +20,5 @@ Check avatar-motion-polish-02 CI and new atlas artifact, then test actual Androi
 - P0 XL navigation follow-up: check new core test run and APK pipeline; test all enemy types around SD, Kopdes, MBG and sawit, moving player and dense waves. Verify initial lazy graph cost and 180-enemy FPS on Android. Enemy-enemy separation remains a separate tuning task; preserve open map and existing combat.
 
 - Enemy walking V1: restore and verify the new archive; integrate three shared atlases with eight-way velocity-based playback and foot anchor while preserving existing enemy archetypes, AI, collision, pacing and bosses. Add regression checks for atlas cells/direction mapping and Android payload; review actual motion and dense-wave FPS. Remaining enemy animation states require separate art. Do not release before physical Android QA.
+
+- Verify launcher icon in next Android CI and on physical device; retain existing signing requirements.
