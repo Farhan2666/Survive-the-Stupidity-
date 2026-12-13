@@ -22,7 +22,7 @@ fn index(character: Character) -> usize {
 
 pub struct CharacterArt {
     portraits: [Texture2D; 5],
-    walks: [Texture2D; 2],
+    walks: [Texture2D; 5],
 }
 
 impl CharacterArt {
@@ -38,6 +38,9 @@ impl CharacterArt {
             walks: [
                 texture(original!("pak_gemoy_walk.png")),
                 texture(original!("pak_lurus_walk.png")),
+                texture(original!("mas_pisang_walk.png")),
+                texture(original!("bang_migas_walk.png")),
+                texture(original!("si_traktor_walk.png")),
             ],
         }
     }
@@ -48,7 +51,7 @@ impl CharacterArt {
             DrawTextureParams { dest_size: Some(vec2(size, size)), ..Default::default() });
     }
 
-    /// For unfinished directional sheets show the original static avatar, not fake walk frames.
+    /// Five walk sheets; the last three are generated draft rigs from archived poses.
     pub fn draw_player(&self, player: &Player) -> bool {
         let Some((col, row)) = walk_cell(player.character, player.facing,
                                          player.animation_clock, player.moving) else {

@@ -67,7 +67,7 @@
       "frames_per_direction": 16
     }
   ],
-  "runtime_visual_validation": "v0.4.1 camera matrix tests, desktop and Android CI passed (49079555948). Physical device QA pending.",
+  "runtime_visual_validation": "v0.5.1 CI 49087160635 passed; physical device QA pending.",
   "audio": {
     "status": "Original audio generator and runtime Android build verified in CI 49079555948; device listening and playback QA pending.",
     "generator": "tools/prepare_audio_assets.py",
@@ -124,7 +124,20 @@
       "floor": "Procedural tile-style decoration; not an original tileset",
       "animation": "Enemy sprite bob and VFX playback; not hand-drawn enemy walk cycles"
     },
-    "remaining_players": "Original static avatars shown for three incomplete directional sheets; no fake directions"
+    "remaining_players": "Three generated draft walks integrated; original poses and complete Pak Gemoy/Pak Lurus sheets preserved.",
+    "draft_walks": {
+      "generator": "tools/prepare_directional_walks.py",
+      "characters": [
+        "Mas Pisang",
+        "Bang Migas",
+        "Si Traktor"
+      ],
+      "directions": 8,
+      "frames_per_direction": 16,
+      "cells": 384,
+      "source": "Verified Batch 03 static poses; separate leg motion, upper-body bob, fixed 64/120 anchor. Mas Pisang 8 original directions; Bang Migas and Si Traktor 5 original, W mirrored, NE/NW rear silhouette drafts.",
+      "qa": "Generation, CI, actual-device and visual review pending; not hand-drawn final walk art."
+    }
   },
   "combat_atlases": {
     "generator": "game/tools/prepare_combat_assets.py",

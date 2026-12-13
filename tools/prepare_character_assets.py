@@ -7,10 +7,12 @@ import json
 import struct
 import zipfile
 from pathlib import Path
+from prepare_directional_walks import generate_walk
 
 ROOT = Path(__file__).resolve().parents[1]
 CHARACTERS = ("pak_gemoy", "pak_lurus", "mas_pisang", "bang_migas", "si_traktor")
 WALKS = {"pak_gemoy": 14, "pak_lurus": 15}
+DRAFT_WALKS = ("mas_pisang", "bang_migas", "si_traktor")
 DIRECTIONS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
 
@@ -230,6 +232,11 @@ def load_assets(root=ROOT):
             check_walk(meta, character, count)
             data = walks.read(f"{character}/walk.png")
             check_png(data, count * 128, 8 * 128)
+            result[f"{character}_walk.png"] = data
+        for character in DRAFT_WALKS:
+            meta = json.loads(walks.read(f"{character}/pose.json"))
+            data = generate_walk(walks.read(f"{character}/pose.png"), meta, character)
+            check_png(data, 16 * 128, 8 * 128)
             result[f"{character}_walk.png"] = data
     for batch, entries in WORLD.items():
         with verified_archive(root, batch) as archive:

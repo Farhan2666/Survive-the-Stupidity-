@@ -6,6 +6,7 @@ on:
       - 'game/**'
       - 'tools/index_assets.py'
       - 'tools/prepare_character_assets.py'
+      - 'tools/prepare_directional_walks.py'
       - 'tools/prepare_audio_assets.py'
       - 'assets/manifest.json'
       - 'assets/archives/**'
@@ -55,6 +56,18 @@ jobs:
           path: ${{ runner.temp }}/sts-asset-index.json
           if-no-files-found: error
           retention-days: 30
+      - name: Generate and validate all five player walk sheets
+        working-directory: .
+        run: python3 tools/prepare_character_assets.py --output "$RUNNER_TEMP/sts-player-art"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STS-Draft-Directional-Walks-v0.5.2
+          path: |
+            ${{ runner.temp }}/sts-player-art/mas_pisang_walk.png
+            ${{ runner.temp }}/sts-player-art/bang_migas_walk.png
+            ${{ runner.temp }}/sts-player-art/si_traktor_walk.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Install build tools
         run: |
           rustup toolchain install 1.95.0 --profile minimal
@@ -140,7 +153,7 @@ jobs:
           test -s "$unsigned"
           mkdir -p dist
           aligned="$RUNNER_TEMP/sts-aligned.apk"
-          apk=dist/Survive-the-Stupidity-v0.5.1-Android-Alpha.apk
+          apk=dist/Survive-the-Stupidity-v0.5.2-Android-Alpha.apk
           "$tools/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
           umask 077
           key="$RUNNER_TEMP/sts-test-signing.jks"

@@ -1,3 +1,8 @@
+# v0.5.2-alpha / directional-walk-draft-01
+- Confirmed v0.5.1 CI 49087160635 passed.
+- Added reproducible 8-direction, 16-frame draft walk rigs for Mas Pisang, Bang Migas and Si Traktor from verified original pose pixels, preserving portraits and original two walk sheets. Missing directions are explicitly derived drafts; no claim of hand-authored cycles.
+- Integrated all five runtime textures, mapping tests, CI art artifact and existing APK byte verification; bumped version. CI and visual/device review pending.
+
 ## v0.5.1-alpha / combat-art-02
 - Confirmed v0.5.0 gameplay/desktop/Android CI 49083364338 passed.
 - Added fourteen deterministic RGBA pixel atlases for missing objects and distinct character-specific impacts; integrated using nearest sampling and fixed-step ages. Existing original palm, paper and banana projectiles preserved.

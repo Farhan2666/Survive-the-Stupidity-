@@ -1,6 +1,6 @@
-# v0.5.1-alpha / combat-art-02
+# v0.5.2-alpha / directional-walk-draft-01
 Branch dev/roguelite-core; main unchanged.
-- v0.5.0 CI 49083364338 passed gameplay, desktop and Android jobs.
-- Added 14 dedicated generated pixel atlases (232 cells): Mio, Mini Pisang, drone, oil drop/pool, helper projectiles and seven distinct hit effects. Embedded at build time, used in world combat rendering; original palm/paper/banana travel art retained.
-- Build-time PNG validation and both ARM native payload verification extended; bumped package/APK version. New CI pending; visual device QA and quality assessment pending.
-- Remaining: full 8-direction companion and player casts, dedicated audio and remaining production sheets; no final-art claim.
+- v0.5.1 CI 49087160635 passed.
+- Added generated draft locomotion sheets for Mas Pisang, Bang Migas, Si Traktor: 8 directions x 16 frames each (384 cells), original pose pixels, independent leg movement and anchored body. Existing Pak Gemoy/Lurus sheets unchanged. Missing W/rear diagonals for Migas/Traktor derived, not original artwork.
+- Runtime loads all five sheets; added frame mapping coverage, draft CI artifact and existing APK verifier covers generated PNGs. v0.5.2 CI and visual/device validation pending.
+- Cast/ultimate sheets, companion motion, and dedicated weapon SFX remain open. Do not regenerate completed walk work; review artifact and fix visual defects first.
