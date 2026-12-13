@@ -87,5 +87,18 @@
         "git_blob_sha": "23ff4fcfe50215c1bce4102d829d268e63859eca"
       }
     ]
+  },
+  {
+    "name": "STS_Enemy_Asset_Pack_V1.zip",
+    "bytes": 2080381,
+    "sha256": "d291b2948b5cf6c7c9bfdfd2414f68536b1384fa98b5e33c26a5f6ac9295ce32",
+    "zip_entries": 10,
+    "files": [
+      {
+        "path": "assets/archives/STS_Enemy_Asset_Pack_V1.zip",
+        "bytes": 2080381,
+        "git_blob_sha": "80e8fe9916c1aadd50b54f99582f9e078a329022"
+      }
+    ]
   }
 ]

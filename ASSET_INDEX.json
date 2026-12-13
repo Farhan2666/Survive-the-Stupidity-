@@ -191,7 +191,33 @@
         1800
       ]
     },
-    "runtime_status": "Shared VFX and XL runtime code integrated; CI/device QA pending"
+    "runtime_status": "Shared VFX and XL runtime code integrated; CI/device QA pending",
+    "enemy_v1": {
+      "archive": "assets/archives/STS_Enemy_Asset_Pack_V1.zip",
+      "types": [
+        "mahasiswa",
+        "ojol",
+        "masyarakat"
+      ],
+      "atlases": 3,
+      "atlas_size": [
+        1664,
+        1024
+      ],
+      "frame_size": [
+        128,
+        128
+      ],
+      "directions": 8,
+      "frames_per_direction": 13,
+      "walk_frames": 312,
+      "anchor_px": [
+        64,
+        120
+      ],
+      "walk_fps": 12,
+      "status": "Original walking draft archived; runtime integration and visual QA pending; idle/run/attack/hurt/death not separately authored"
+    }
   },
   "shared_vfx_runtime": {
     "sheets": 12,

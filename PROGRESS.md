@@ -1,3 +1,6 @@
+## Asset division / enemy-walk-v1
+- Archived the original STS_Enemy_Asset_Pack_V1.zip (2,080,381 bytes; 10 entries). Local ZIP CRC, three 1664x1024 RGBA atlases and per-atlas manifest SHA-256 checks passed. Each enemy (mahasiswa, ojol, masyarakat) has 13 walk cells per direction, 8 directions, 104 cells per type, 312 total. Cell size 128x128, foot anchor (64,120), proposed 12 FPS. Walking draft only: no independently authored idle/run/attack/hurt/death; visual motion quality and runtime integration pending. No gameplay, existing character assets, collision, signing or APK changes.
+
 # v0.5.6-alpha / portrait ultimate and floating HUD
 - Split weapon/passive HUD, blue XP, purple meter, character portrait ultimate buttons and floating joystick with fixed mode option; preserved combat and map. Added control settings migration and geometry regressions. CI and physical Android QA pending.
 
