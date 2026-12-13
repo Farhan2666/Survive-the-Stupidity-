@@ -3,7 +3,7 @@
 The workflow at .github/workflows/sts-android.yml mirrors the tested development pattern
 of There Is No Tomorrow, but builds native Rust instead of a WebView.
 
-1. Push game changes to dev/rust-foundation. The workflow checks and builds desktop Rust
+1. Push game changes to dev/roguelite-core (the corrected gameplay branch). The workflow checks and builds desktop Rust
    and runs simulation unit tests.
 2. The Android job installs SDK 35, NDK 28.2.13676358, JDK 17, Rust 1.95.0 and a pinned
    source revision of hoklims/cargo-quad-apk (a third-party compatibility fork of the
@@ -31,7 +31,7 @@ STS_KEYSTORE_B64, STS_STORE_PASSWORD, STS_KEY_ALIAS, STS_KEY_PASSWORD.
 No secrets are committed. Do not reuse the key of another app.
 
 ## Physical QA (not automated)
-Install the APK on a physical phone, enter landscape, try multi-touch while running,
-attack, skill, heal, boss wave, death/restart, background/resume and orientation.
+Install the APK on a physical phone, enter landscape, try character selection, simultaneous movement and dash/ultimate, automatic attacks, XP collection,
+paused upgrade choice, boss telegraph, death/restart, background/resume and orientation.
 Measure frame timing with a sustained play session. Debug shapes are not production art.
 Official build reference: https://macroquad.rs/articles/android/

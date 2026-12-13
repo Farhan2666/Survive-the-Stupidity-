@@ -1,152 +1,193 @@
-//! Diagnostic client only: no replacement or alteration of the archived production art.
+//! Diagnostic view only. Original pixel-art archives remain untouched.
 use macroquad::prelude::*;
-use survive_the_stupidity::{Game, Input, Kind, Item, V, STEP, WIDTH, HEIGHT, WALLS, ATTACK_RANGE, SKILL_RANGE};
-fn config()->Conf {Conf{window_title:"Survive the Stupidity | Foundation".to_string(),
-    window_width:1280,window_height:720,high_dpi:false,..Default::default()}}
-
+use survive_the_stupidity::{Game,Input,V,Character,Style,Kind,Phase,CHARACTERS,WIDTH,HEIGHT,STEP,RUN_SECONDS};
+fn config()->Conf{Conf{window_title:"Survive the Stupidity | Roguelite Core".to_owned(),window_width:1280,window_height:720,high_dpi:false,..Default::default()}}
+fn color(c:Character)->Color{match c{Character::PakGemoy=>SKYBLUE,Character::PakLurus=>GREEN,Character::MasPisang=>GOLD,Character::BangMigas=>PURPLE,Character::SiTraktor=>ORANGE}}
+fn center(s:&str,r:Rect,size:f32,col:Color){let size=size.max(9.);let m=measure_text(s,None,size as u16,1.);draw_text(s,r.x+(r.w-m.width)*0.5,r.y+(r.h+m.height)*0.5,size,col);}
+fn bar(r:Rect,value:f32,col:Color){draw_rectangle(r.x,r.y,r.w,r.h,Color::from_rgba(15,20,31,230));draw_rectangle(r.x,r.y,r.w*value.clamp(0.,1.),r.h,col);draw_rectangle_lines(r.x,r.y,r.w,r.h,1.,LIGHTGRAY);}
+fn panel(r:Rect,c:Color){draw_rectangle(r.x,r.y,r.w,r.h,Color::from_rgba(24,31,45,250));draw_rectangle_lines(r.x,r.y,r.w,r.h,2.,c);}
+fn tap()->Option<Vec2>{
+    if let Some(t)=touches().iter().find(|t|t.phase==TouchPhase::Started){return Some(t.position);}
+    if is_mouse_button_pressed(MouseButton::Left){let(x,y)=mouse_position();return Some(vec2(x,y));}None
+}
+fn character_rects()->[Rect;5]{
+    let w=screen_width();let h=screen_height();let gap=w*0.014;let cw=(w*0.9-gap*4.)/5.;
+    std::array::from_fn(|i|Rect::new(w*0.05+i as f32*(cw+gap),h*0.29,cw,h*0.46))
+}
+fn draw_select(){
+    let w=screen_width();let h=screen_height();let fs=(h*0.040).clamp(12.,29.);
+    clear_background(Color::from_rgba(15,20,32,255));
+    center("SURVIVE THE STUPIDITY",Rect::new(0.,h*0.045,w,h*0.13),fs*1.65,GOLD);
+    center("Republic Absurdia | 20-minute survival",Rect::new(0.,h*0.17,w,h*0.08),fs,LIGHTGRAY);
+    for (i,r) in character_rects().iter().enumerate(){
+        let c=CHARACTERS[i];let s=c.spec();panel(*r,color(c));
+        let cx=r.x+r.w/2.;draw_circle(cx,r.y+r.h*0.24,r.w.min(r.h)*0.14,color(c));
+        center(s.name,Rect::new(r.x,r.y+r.h*0.44,r.w,r.h*0.18),fs.min(r.w*0.12),WHITE);
+        center(s.weapon,Rect::new(r.x,r.y+r.h*0.62,r.w,r.h*0.12),fs*0.8,GOLD);
+        center(&format!("{} HP",s.hp as u32),Rect::new(r.x,r.y+r.h*0.75,r.w,r.h*0.12),fs*0.75,LIGHTGRAY);
+        center(&format!("{}",i+1),Rect::new(r.x,r.y+r.h*0.87,r.w,r.h*0.12),fs*0.65,GRAY);
+    }
+    center("Move to survive. Weapons attack automatically. Dash and ultimate are manual.",Rect::new(0.,h*0.81,w,h*0.08),fs*0.83,LIGHTGRAY);
+    center("Prototype gameplay UI - final pixel art not yet connected",Rect::new(0.,h*0.90,w,h*0.06),fs*0.65,GRAY);
+}
 #[derive(Clone,Copy)]
-struct Layout {joy:Vec2,attack:Vec2,skill:Vec2,heal:Vec2,run:Vec2,r:f32}
-impl Layout{
-    fn screen()->Self{
-        let w=screen_width();let h=screen_height();let r=(w.min(h)*0.064).clamp(17.,54.);
-        Self{joy:vec2(r*2.25,h-r*2.15),attack:vec2(w-r*1.25,h-r*2.0),
-            skill:vec2(w-r*3.4,h-r*1.25),heal:vec2(w-r*3.4,h-r*3.35),
-            run:vec2(w-r*1.25,h-r*4.15),r}
-    }
+struct Controls{joy:Vec2,dash:Vec2,ult:Vec2,r:f32}
+impl Controls{
+    fn screen()->Self{let w=screen_width();let h=screen_height();let r=(w.min(h)*0.070).clamp(20.,62.);
+        Self{joy:vec2(r*2.1,h-r*2.1),dash:vec2(w-r*1.4,h-r*1.6),ult:vec2(w-r*3.5,h-r*1.4),r}}
 }
-fn key(a:KeyCode,b:KeyCode)->bool{is_key_down(a)||is_key_down(b)}
+fn held(a:KeyCode,b:KeyCode)->bool{is_key_down(a)||is_key_down(b)}
 fn active(t:&Touch)->bool{matches!(t.phase,TouchPhase::Started|TouchPhase::Moved|TouchPhase::Stationary)}
-fn sample(l:Layout,joystick:&mut Option<u64>)->Input{
-    let mut input=Input{
-        movement:V::new((key(KeyCode::D,KeyCode::Right) as i32-key(KeyCode::A,KeyCode::Left) as i32) as f32,
-            (key(KeyCode::S,KeyCode::Down) as i32-key(KeyCode::W,KeyCode::Up) as i32) as f32),
-        sprint:key(KeyCode::LeftShift,KeyCode::RightShift),attack:is_key_down(KeyCode::Space),
-        skill:is_key_down(KeyCode::Q),heal:is_key_down(KeyCode::E)
-    };
+fn sample(c:Controls,joy:&mut Option<u64>)->Input{
+    let mut result=Input{movement:V::new((held(KeyCode::D,KeyCode::Right)as i32-held(KeyCode::A,KeyCode::Left)as i32)as f32,
+        (held(KeyCode::S,KeyCode::Down)as i32-held(KeyCode::W,KeyCode::Up)as i32)as f32),
+        dash:is_key_pressed(KeyCode::Space),ultimate:is_key_pressed(KeyCode::Q)};
     let ts=touches();
-    if joystick.is_some_and(|id|!ts.iter().any(|t|t.id==id&&active(t))){*joystick=None;}
-    if joystick.is_none(){
-        *joystick=ts.iter().find(|t|active(t)&&t.position.distance(l.joy)<=l.r*1.8).map(|t|t.id);
-    }
+    if joy.is_some_and(|id|!ts.iter().any(|t|t.id==id&&active(t))){*joy=None;}
+    if joy.is_none(){*joy=ts.iter().find(|t|active(t)&&t.phase==TouchPhase::Started&&t.position.distance(c.joy)<c.r*1.7).map(|t|t.id);}
     for t in ts.iter().filter(|t|active(t)){
-        if Some(t.id)==*joystick{
-            let d=(t.position-l.joy)/(l.r*1.35);
-            input.movement=V::new(d.x,d.y).limit();
-        }else{
-            input.attack|=t.position.distance(l.attack)<=l.r*1.15;
-            input.skill|=t.position.distance(l.skill)<=l.r*1.15;
-            input.heal|=t.position.distance(l.heal)<=l.r*1.15;
-            input.sprint|=t.position.distance(l.run)<=l.r*1.15;
+        if Some(t.id)==*joy{let d=(t.position-c.joy)/(c.r*1.3);result.movement=V::new(d.x,d.y).limit();}
+        else if t.phase==TouchPhase::Started{
+            result.dash|=t.position.distance(c.dash)<=c.r*1.15;
+            result.ultimate|=t.position.distance(c.ult)<=c.r*1.15;
         }
     }
-    input
+    result
 }
-fn bar(x:f32,y:f32,w:f32,h:f32,value:f32,color:Color){
-    draw_rectangle(x,y,w,h,Color::from_rgba(12,17,23,230));
-    draw_rectangle(x,y,w*value.clamp(0.,1.),h,color);
-    draw_rectangle_lines(x,y,w,h,1.,Color::from_rgba(235,240,245,130));
+fn button(p:Vec2,r:f32,s:&str,ready:bool){
+    draw_circle(p.x,p.y,r,if ready{Color::from_rgba(47,83,94,220)}else{Color::from_rgba(31,36,47,200)});
+    draw_circle_lines(p.x,p.y,r,2.,if ready{SKYBLUE}else{GRAY});
+    center(s,Rect::new(p.x-r,p.y-r,r*2.,r*2.),r*0.39,WHITE);
 }
-fn button(p:Vec2,r:f32,label:&str,pressed:bool){
-    draw_circle(p.x,p.y,r,if pressed {Color::from_rgba(111,175,182,210)}else{Color::from_rgba(25,33,43,180)});
-    draw_circle_lines(p.x,p.y,r,2.,Color::from_rgba(220,228,233,190));
-    let size=r*0.44; let m=measure_text(label,None,size as u16,1.);
-    draw_text(label,p.x-m.width/2.,p.y+m.height/2.,size,WHITE);
-}
-fn render(g:&Game,l:Layout,input:Input){
-    let w=screen_width();let h=screen_height();
-    let scale=(w/960.).min(h/540.).max(0.2);
-    let view=vec2(w/scale,h/scale);
-    let center=vec2(g.player.pos.x,g.player.pos.y);
-    let top=center-view/2.;
-    set_camera(&Camera2D::from_display_rect(Rect::new(top.x,top.y,view.x,view.y)));
-    clear_background(Color::from_rgba(19,28,29,255));
-    draw_rectangle(0.,0.,WIDTH,HEIGHT,Color::from_rgba(48,68,53,255));
-    let x0=(top.x.max(0.)/48.).floor() as i32;
-    let x1=((top.x+view.x).min(WIDTH)/48.).ceil() as i32;
-    let y0=(top.y.max(0.)/48.).floor() as i32;
-    let y1=((top.y+view.y).min(HEIGHT)/48.).ceil() as i32;
-    for x in x0..=x1{draw_line(x as f32*48.,0.,x as f32*48.,HEIGHT,0.7,Color::from_rgba(70,90,70,140));}
-    for y in y0..=y1{draw_line(0.,y as f32*48.,WIDTH,y as f32*48.,0.7,Color::from_rgba(70,90,70,140));}
-    for wall in WALLS {
-        draw_rectangle(wall.x,wall.y,wall.w,wall.h,Color::from_rgba(65,61,56,255));
-        draw_rectangle_lines(wall.x,wall.y,wall.w,wall.h,3.,Color::from_rgba(111,102,87,255));
-    }
+fn render(g:&Game,c:Controls,input:Input){
+    let w=screen_width();let h=screen_height();let scale=(w/960.).min(h/540.).max(0.2);
+    let size=vec2(w/scale,h/scale);let pos=vec2(g.player.pos.x,g.player.pos.y);
+    let top=pos-size*0.5;
+    set_camera(&Camera2D::from_display_rect(Rect::new(top.x,top.y,size.x,size.y)));
+    clear_background(Color::from_rgba(13,20,27,255));
+    draw_rectangle(0.,0.,WIDTH,HEIGHT,Color::from_rgba(36,56,48,255));
+    for x in (top.x.max(0.)/64.).floor()as i32..=((top.x+size.x).min(WIDTH)/64.).ceil()as i32{draw_line(x as f32*64.,0.,x as f32*64.,HEIGHT,0.6,Color::from_rgba(60,79,68,180));}
+    for y in (top.y.max(0.)/64.).floor()as i32..=((top.y+size.y).min(HEIGHT)/64.).ceil()as i32{draw_line(0.,y as f32*64.,WIDTH,y as f32*64.,0.6,Color::from_rgba(60,79,68,180));}
     draw_rectangle_lines(0.,0.,WIDTH,HEIGHT,4.,GRAY);
-    for d in &g.loot{
-        let c=match d.item{Item::Medkit=>GREEN,Item::Scrap=>GOLD};
-        draw_rectangle(d.pos.x-7.,d.pos.y-7.,14.,14.,c);
-        if d.item==Item::Medkit{
-            draw_rectangle(d.pos.x-2.,d.pos.y-5.,4.,10.,WHITE);
-            draw_rectangle(d.pos.x-5.,d.pos.y-2.,10.,4.,WHITE);
-        }
+    for gem in &g.gems{
+        let r=if gem.value>=20{8.}else{5.};
+        draw_rectangle_ex(gem.pos.x,gem.pos.y,r*2.,r*2.,DrawRectangleParams{offset:vec2(0.5,0.5),rotation:std::f32::consts::FRAC_PI_4,color:if gem.value>=20{GOLD}else{GREEN}});
     }
     for e in &g.enemies{
-        let r=e.kind.radius();
-        let c=match e.kind{Kind::Grunt=>MAROON,Kind::Runner=>ORANGE,Kind::Tank=>PURPLE,Kind::Boss=>RED};
-        draw_ellipse(e.pos.x,e.pos.y+r*0.65,r,r*0.38,0.,Color::from_rgba(10,10,10,100));
-        draw_rectangle(e.pos.x-r,e.pos.y-r,r*2.,r*2.,c);
-        bar(e.pos.x-r,e.pos.y-r-8.,r*2.,4.,e.hp/e.max_hp,RED);
-        if e.kind==Kind::Boss{draw_text("BOSS",e.pos.x-21.,e.pos.y-r-12.,18.,YELLOW);}
+        if e.windup>0.{draw_circle(e.aim.x,e.aim.y,e.kind.attack_radius(),Color::from_rgba(235,67,55,45));draw_circle_lines(e.aim.x,e.aim.y,e.kind.attack_radius(),3.,RED);}
+        let r=e.kind.radius();let col=match e.kind{Kind::Meme=>MAROON,Kind::Runner=>ORANGE,Kind::Tank=>PURPLE,Kind::Boss=>RED,Kind::FinalBoss=>MAGENTA};
+        draw_ellipse(e.pos.x,e.pos.y+r*0.55,r,r*0.35,0.,Color::from_rgba(5,9,13,100));
+        draw_rectangle(e.pos.x-r,e.pos.y-r,r*2.,r*2.,col);
+        if e.kind.boss(){bar(Rect::new(e.pos.x-r,e.pos.y-r-12.,r*2.,5.),e.hp/e.max_hp,RED);}
     }
-    let p=&g.player;
-    let bob=if p.moving {(p.animation_clock*24.).sin().abs()*3.}else{0.};
-    draw_ellipse(p.pos.x,p.pos.y+10.,16.,7.,0.,Color::from_rgba(10,10,10,120));
-    if p.attack_flash>0.{
-        let d=p.facing.vector();draw_line(p.pos.x,p.pos.y,p.pos.x+d.x*ATTACK_RANGE,p.pos.y+d.y*ATTACK_RANGE,7.,GOLD);
+    for f in &g.effects{
+        let col=if f.ultimate{Color::from_rgba(250,210,74,220)}else{Color::from_rgba(129,214,237,200)};
+        if f.radius>0.{draw_circle_lines(f.from.x,f.from.y,f.radius,if f.ultimate{5.}else{2.},col);}
+        else{draw_line(f.from.x,f.from.y,f.to.x,f.to.y,if f.ultimate{16.}else{4.},col);}
     }
-    if p.skill_flash>0.{draw_circle_lines(p.pos.x,p.pos.y,SKILL_RANGE,5.,SKYBLUE);}
-    draw_rectangle(p.pos.x-12.,p.pos.y-20.-bob,24.,31.,if p.hurt_cd>0. {PINK}else{SKYBLUE});
+    let p=&g.player;let bob=if p.moving{(p.animation_clock*22.).sin().abs()*3.}else{0.};
+    draw_ellipse(p.pos.x,p.pos.y+12.,16.,7.,0.,Color::from_rgba(5,9,13,130));
+    draw_rectangle(p.pos.x-12.,p.pos.y-20.-bob,24.,32.,if p.invul>0.{WHITE}else{color(p.character)});
     let d=p.facing.vector();draw_circle(p.pos.x+d.x*10.,p.pos.y-6.-bob+d.y*10.,4.,WHITE);
     set_default_camera();
-    let fs=(h*0.037).clamp(14.,30.);
-    let pad=fs*0.55;let bw=(w*0.25).clamp(110.,330.);
-    draw_rectangle(pad*0.5,pad*0.45,bw+pad,fs*5.5,Color::from_rgba(10,15,20,180));
-    draw_text(&format!("HP {:.0}/{:.0}",p.hp,p.max_hp),pad,pad+fs,fs,WHITE);
-    bar(pad,pad+fs*1.2,bw,fs*0.35,p.hp/p.max_hp,RED);
-    draw_text(&format!("Stamina {:.0}",p.stamina),pad,pad+fs*2.4,fs,WHITE);
-    bar(pad,pad+fs*2.6,bw,fs*0.35,p.stamina/100.,GREEN);
-    draw_text(&format!("Lv {}   XP {}/{}",p.level,p.xp,p.xp_goal()),pad,pad+fs*3.9,fs,WHITE);
-    bar(pad,pad+fs*4.1,bw,fs*0.3,p.xp as f32/p.xp_goal() as f32,SKYBLUE);
-    let msg=format!("Wave {} | Kills {} | {:02}:{:02}",g.wave,g.kills,(g.elapsed as u32)/60,(g.elapsed as u32)%60);
-    draw_text(&msg,w-measure_text(&msg,None,fs as u16,1.).width-pad,pad+fs,fs,WHITE);
-    let inv=format!("Medkit {} | Scrap {}",p.medkits,p.scrap);
-    draw_text(&inv,w-measure_text(&inv,None,fs as u16,1.).width-pad,pad+fs*2.3,fs,LIGHTGRAY);
-    if g.wave_delay>0.{let text=format!("Wave {} starts in {:.1}s",g.wave,g.wave_delay);
-        draw_text(&text,w/2.-measure_text(&text,None,fs as u16,1.).width/2.,h*0.18,fs,GOLD);}
-    draw_circle(l.joy.x,l.joy.y,l.r*1.6,Color::from_rgba(20,29,38,140));
-    draw_circle_lines(l.joy.x,l.joy.y,l.r*1.6,2.,LIGHTGRAY);
-    let knob=l.joy+vec2(input.movement.x,input.movement.y).clamp_length_max(1.)*l.r;
-    draw_circle(knob.x,knob.y,l.r*0.63,Color::from_rgba(195,215,220,190));
-    button(l.attack,l.r,"ATK",input.attack);
-    button(l.skill,l.r,if p.skill_cd>0.{"CD"}else{"SKILL"},input.skill);
-    button(l.heal,l.r,"HEAL",input.heal);button(l.run,l.r,"RUN",input.sprint);
-    let hint="WASD / arrows | Space attack | Q skill | E heal | Shift run";
-    draw_text(hint,pad,h-pad,fs*0.64,LIGHTGRAY);
-    if g.dead{
-        draw_rectangle(0.,0.,w,h,Color::from_rgba(10,12,17,218));
-        let title="RUN ENDED";let size=fs*2.;
-        draw_text(title,w/2.-measure_text(title,None,size as u16,1.).width/2.,h*0.39,size,WHITE);
-        let score=format!("Wave {}  |  Kills {}  |  Level {}",g.wave,g.kills,p.level);
-        draw_text(&score,w/2.-measure_text(&score,None,fs as u16,1.).width/2.,h*0.50,fs,GOLD);
-        let retry="Press R or tap to retry";
-        draw_text(retry,w/2.-measure_text(retry,None,fs as u16,1.).width/2.,h*0.65,fs,LIGHTGRAY);
+    let fs=(h*0.037).clamp(12.,30.);let pad=fs*0.6;let bw=(w*0.24).max(80.);
+    draw_text(&format!("{} | HP {:.0}/{:.0}",p.character.spec().name,p.hp,p.max_hp),pad,pad+fs,fs*0.8,WHITE);
+    bar(Rect::new(pad,pad+fs*1.25,bw,fs*0.35),p.hp/p.max_hp,RED);
+    draw_text(&format!("Lv {}  XP {}/{}",p.level,p.xp,p.xp_goal()),pad,pad+fs*2.65,fs*0.85,WHITE);
+    bar(Rect::new(pad,pad+fs*2.9,bw,fs*0.35),p.xp as f32/p.xp_goal()as f32,GREEN);
+    let remaining=RUN_SECONDS.saturating_sub(g.seconds());let timer=format!("{:02}:{:02} | Kills {}",remaining/60,remaining%60,g.kills);
+    center(&timer,Rect::new(w*0.33,pad,w*0.34,fs*1.1),fs*1.15,WHITE);
+    if remaining==0&&!g.final_defeated{center("DEFEAT FINAL BOSS",Rect::new(w*0.30,pad+fs*1.3,w*0.4,fs),fs,GOLD);}
+    let mx=w-bw-pad;
+    draw_text("STUPIDITY METER",mx,pad+fs,fs*0.76,GOLD);
+    bar(Rect::new(mx,pad+fs*1.25,bw,fs*0.35),g.stupidity/100.,ORANGE);
+    if let Some(e)=g.event{draw_text(&format!("{} {:.0}s",e.name(),g.event_left),mx,pad+fs*2.65,fs*0.75,GOLD);}
+    let spec=p.character.spec();
+    let weapon=format!("{} Lv {}{} | Aura {}",spec.weapon,p.build.weapon,if p.build.evolved{" EVO"}else{""},p.build.aura);
+    center(&weapon,Rect::new(w*0.28,h-fs*1.6,w*0.44,fs),fs*0.78,LIGHTGRAY);
+    draw_circle(c.joy.x,c.joy.y,c.r*1.55,Color::from_rgba(15,23,35,150));draw_circle_lines(c.joy.x,c.joy.y,c.r*1.55,2.,LIGHTGRAY);
+    let m=input.movement.limit();let knob=c.joy+vec2(m.x,m.y)*c.r;
+    draw_circle(knob.x,knob.y,c.r*0.60,Color::from_rgba(190,214,226,220));
+    let dash=if p.dash_cd>0.{format!("{:.1}s",p.dash_cd)}else{"DASH".into()};
+    let ult=if p.ultimate_charge>=99.99{"ULT".into()}else{format!("{:.0}%",p.ultimate_charge)};
+    button(c.dash,c.r,&dash,p.dash_cd<=0.);button(c.ult,c.r,&ult,p.ultimate_charge>=99.99);
+}
+fn upgrade_rects()->[Rect;3]{
+    let w=screen_width();let h=screen_height();let gap=w*0.025;let cw=(w*0.84-gap*2.)/3.;
+    std::array::from_fn(|i|Rect::new(w*0.08+i as f32*(cw+gap),h*0.32,cw,h*0.39))
+}
+fn draw_upgrades(g:&Game){
+    let w=screen_width();let h=screen_height();let fs=(h*0.041).clamp(12.,30.);
+    draw_rectangle(0.,0.,w,h,Color::from_rgba(7,11,19,228));
+    center("LEVEL UP!",Rect::new(0.,h*0.11,w,h*0.13),fs*1.65,GOLD);
+    center("Choose one upgrade - combat is paused",Rect::new(0.,h*0.22,w,h*0.07),fs,WHITE);
+    for (i,r) in upgrade_rects().iter().enumerate(){
+        let u=g.offers[i];panel(*r,SKYBLUE);
+        center(u.name(),Rect::new(r.x,r.y+r.h*0.10,r.w,r.h*0.23),fs.min(r.w*0.13),WHITE);
+        let desc=u.description();let mut y=r.y+r.h*0.42;let mut line=String::new();
+        let size=fs.min(r.w*0.072);
+        for word in desc.split_whitespace(){
+            let candidate=if line.is_empty(){word.to_owned()}else{format!("{} {}",line,word)};
+            if !line.is_empty()&&measure_text(&candidate,None,size as u16,1.).width>r.w*0.90{
+                center(&line,Rect::new(r.x,y,r.w,size*1.3),size,LIGHTGRAY);y+=size*1.3;line=word.to_owned();
+            }else{line=candidate;}
+        }
+        if !line.is_empty(){center(&line,Rect::new(r.x,y,r.w,size*1.3),size,LIGHTGRAY);}
+        center(&format!("Choose {}",i+1),Rect::new(r.x,r.y+r.h*0.81,r.w,r.h*0.12),fs*0.75,GOLD);
     }
+    center("Weapon rank 5 + Aura rank 3 = evolution",Rect::new(0.,h*0.76,w,h*0.08),fs*0.8,LIGHTGRAY);
+}
+fn draw_end(g:&Game){
+    let w=screen_width();let h=screen_height();let fs=(h*0.041).clamp(14.,30.);
+    draw_rectangle(0.,0.,w,h,Color::from_rgba(6,9,17,230));
+    center(if g.phase==Phase::Victory{"ABSURDIA SURVIVED"}else{"RUN ENDED"},Rect::new(0.,h*0.22,w,h*0.15),fs*1.7,GOLD);
+    center(&format!("Level {} | Kills {} | Survived {:02}:{:02}",g.player.level,g.kills,g.seconds()/60,g.seconds()%60),Rect::new(0.,h*0.42,w,h*0.10),fs,WHITE);
+    center("Tap or press R to return to character selection",Rect::new(0.,h*0.60,w,h*0.10),fs*0.9,LIGHTGRAY);
+}
+fn numbered_choice()->Option<usize>{
+    [KeyCode::Key1,KeyCode::Key2,KeyCode::Key3,KeyCode::Key4,KeyCode::Key5].iter().position(|k|is_key_pressed(*k))
 }
 #[macroquad::main(config)]
 async fn main(){
-    let mut seed=1u64;
-    let mut g=Game::new(seed);
-    let mut accumulator=0.;
-    let mut joystick=None;
+    let mut run:Option<Game>=None;let mut seed=0u64;let mut accumulator=0.;let mut joystick=None;
+    let mut dash_pending=false;let mut ult_pending=false;
     loop{
-        let l=Layout::screen();
-        let input=sample(l,&mut joystick);
-        if g.dead&&(is_key_pressed(KeyCode::R)||touches().iter().any(|t|t.phase==TouchPhase::Started)){
-            seed=seed.wrapping_add(1);g=Game::new(seed);accumulator=0.;joystick=None;
+        let click=tap();let number=numbered_choice();let c=Controls::screen();
+        if run.is_none(){
+            draw_select();
+            let pick=number.or_else(||click.and_then(|p|character_rects().iter().position(|r|r.contains(p))));
+            if let Some(i)=pick.filter(|i|*i<CHARACTERS.len()){
+                seed=seed.wrapping_add(1);run=Some(Game::new(seed,CHARACTERS[i]));
+                accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
+            }
+        }else{
+            let mut back=false;
+            if let Some(g)=run.as_mut(){
+                match g.phase{
+                    Phase::Playing=>{
+                        let input=sample(c,&mut joystick);dash_pending|=input.dash;ult_pending|=input.ultimate;
+                        accumulator=(accumulator+get_frame_time().clamp(0.,0.10)).min(0.10);
+                        while accumulator>=STEP&&g.phase==Phase::Playing{
+                            g.tick(Input{movement:input.movement,dash:dash_pending,ultimate:ult_pending});
+                            dash_pending=false;ult_pending=false;accumulator-=STEP;
+                        }
+                        render(g,c,input);
+                        if g.phase==Phase::Upgrade{draw_upgrades(g);accumulator=0.;joystick=None;}
+                        else if matches!(g.phase,Phase::Victory|Phase::Defeat){draw_end(g);}
+                    }
+                    Phase::Upgrade=>{
+                        render(g,c,Input::default());draw_upgrades(g);
+                        let choice=number.or_else(||click.and_then(|p|upgrade_rects().iter().position(|r|r.contains(p))));
+                        if let Some(i)=choice{g.choose(i);}accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
+                    }
+                    Phase::Defeat|Phase::Victory=>{
+                        render(g,c,Input::default());draw_end(g);
+                        back=click.is_some()||is_key_pressed(KeyCode::R);
+                    }
+                }
+            }
+            if back{run=None;accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;}
         }
-        accumulator=(accumulator+get_frame_time().min(0.10)).min(0.10);
-        while accumulator>=STEP {g.tick(input);accumulator-=STEP;}
-        render(&g,l,input);
         next_frame().await;
     }
 }

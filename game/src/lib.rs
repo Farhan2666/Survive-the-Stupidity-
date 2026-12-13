@@ -1,327 +1,374 @@
-//! Deterministic, renderer-independent simulation. World units are logical pixels.
-use std::ops::{Add, Sub, Mul};
+//! STS: deterministic, renderer-independent 60 Hz auto-survival roguelite.
+//! No inventory/crafting loop. All combat is against fictional meme monsters.
+use std::ops::{Add,Sub,Mul};
+pub const STEP:f32=1./60.;
+pub const TICKS_PER_SECOND:u32=60;
+pub const RUN_SECONDS:u32=20*60;
+pub const WIDTH:f32=2600.;
+pub const HEIGHT:f32=1800.;
+pub const ENEMY_CAP:usize=180;
+pub const GEM_CAP:usize=400;
+const EFFECT_CAP:usize=96;
+const DASH_CD:f32=3.2;
+const BOSS_TIMES:[u32;4]=[300,600,900,1140];
 
-pub const STEP: f32 = 1.0 / 60.0;
-pub const WIDTH: f32 = 1800.0;
-pub const HEIGHT: f32 = 1200.0;
-pub const ENEMY_CAP: usize = 72;
-pub const LOOT_CAP: usize = 96;
-pub const ATTACK_RANGE: f32 = 78.0;
-pub const SKILL_RANGE: f32 = 135.0;
+#[derive(Clone,Copy,Debug,Default,PartialEq)]
+pub struct V{pub x:f32,pub y:f32}
+impl V{
+    pub const fn new(x:f32,y:f32)->Self{Self{x,y}}
+    pub fn len(self)->f32{self.x.hypot(self.y)}
+    pub fn length_sq(self)->f32{self.x*self.x+self.y*self.y}
+    pub fn unit(self)->Self{let n=self.len();if n.is_finite()&&n>0.0001{self*(1./n)}else{Self::default()}}
+    pub fn limit(self)->Self{if self.len()>1.{self.unit()}else{self}}
+    pub fn dot(self,b:Self)->f32{self.x*b.x+self.y*b.y}
+}
+impl Add for V{type Output=Self;fn add(self,b:Self)->Self{Self::new(self.x+b.x,self.y+b.y)}}
+impl Sub for V{type Output=Self;fn sub(self,b:Self)->Self{Self::new(self.x-b.x,self.y-b.y)}}
+impl Mul<f32> for V{type Output=Self;fn mul(self,k:f32)->Self{Self::new(self.x*k,self.y*k)}}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Direction{E,SE,S,SW,W,NW,N,NE}
+impl Direction{
+    pub fn from_vector(v:V)->Self{
+        [Self::E,Self::SE,Self::S,Self::SW,Self::W,Self::NW,Self::N,Self::NE]
+        [((v.y.atan2(v.x)/std::f32::consts::FRAC_PI_4).round() as i32).rem_euclid(8) as usize]
+    }
+    pub fn vector(self)->V{
+        match self{Self::E=>V::new(1.,0.),Self::SE=>V::new(1.,1.),Self::S=>V::new(0.,1.),
+            Self::SW=>V::new(-1.,1.),Self::W=>V::new(-1.,0.),Self::NW=>V::new(-1.,-1.),
+            Self::N=>V::new(0.,-1.),Self::NE=>V::new(1.,-1.)}.unit()
+    }
+}
+fn bound(p:V,r:f32)->V{V::new(p.x.clamp(r,WIDTH-r),p.y.clamp(r,HEIGHT-r))}
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct V { pub x: f32, pub y: f32 }
-impl V {
-    pub const fn new(x: f32, y: f32) -> Self { Self { x, y } }
-    pub fn len(self) -> f32 { self.x.hypot(self.y) }
-    pub fn unit(self) -> Self {
-        let n = self.len();
-        if n > 0.0001 && n.is_finite() { self * (1.0 / n) } else { Self::default() }
-    }
-    pub fn limit(self) -> Self { if self.len() > 1.0 { self.unit() } else { self } }
-    pub fn dot(self, rhs: Self) -> f32 { self.x * rhs.x + self.y * rhs.y }
-}
-impl Add for V { type Output = Self; fn add(self, b: Self) -> Self { Self::new(self.x+b.x,self.y+b.y) } }
-impl Sub for V { type Output = Self; fn sub(self, b: Self) -> Self { Self::new(self.x-b.x,self.y-b.y) } }
-impl Mul<f32> for V { type Output = Self; fn mul(self, k: f32) -> Self { Self::new(self.x*k,self.y*k) } }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Direction { E, SE, S, SW, W, NW, N, NE }
-impl Direction {
-    pub fn from_vector(v: V) -> Self {
-        use Direction::*;
-        let octant = ((v.y.atan2(v.x) / std::f32::consts::FRAC_PI_4).round() as i32).rem_euclid(8);
-        [E,SE,S,SW,W,NW,N,NE][octant as usize]
-    }
-    pub fn vector(self) -> V {
-        use Direction::*;
-        match self { E=>V::new(1.,0.), SE=>V::new(1.,1.), S=>V::new(0.,1.), SW=>V::new(-1.,1.),
-            W=>V::new(-1.,0.), NW=>V::new(-1.,-1.), N=>V::new(0.,-1.), NE=>V::new(1.,-1.) }.unit()
-    }
-}
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Input { pub movement: V, pub sprint: bool, pub attack: bool, pub skill: bool, pub heal: bool }
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Wall { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
-pub const WALLS: [Wall; 6] = [
-    Wall{x:360.,y:260.,w:140.,h:100.}, Wall{x:1260.,y:230.,w:180.,h:100.},
-    Wall{x:280.,y:780.,w:180.,h:120.}, Wall{x:1290.,y:800.,w:130.,h:160.},
-    Wall{x:680.,y:190.,w:260.,h:72.}, Wall{x:850.,y:910.,w:250.,h:78.},
-];
-fn blocked(p: V, r: f32) -> bool {
-    if p.x-r < 0. || p.y-r < 0. || p.x+r > WIDTH || p.y+r > HEIGHT { return true; }
-    WALLS.iter().any(|w| {
-        let near = V::new(p.x.clamp(w.x,w.x+w.w),p.y.clamp(w.y,w.y+w.h));
-        (p-near).len() < r
-    })
-}
-fn move_body(p: V, delta: V, radius: f32) -> V {
-    let mut p = p;
-    let x = p+V::new(delta.x,0.);
-    if !blocked(x,radius) { p.x=x.x; }
-    let y = p+V::new(0.,delta.y);
-    if !blocked(y,radius) { p.y=y.y; }
-    p
-}
-#[derive(Clone, Debug)]
-pub struct Player {
-    pub pos: V, pub facing: Direction, pub hp: f32, pub max_hp: f32, pub stamina: f32,
-    pub level: u32, pub xp: u32, pub medkits: u32, pub scrap: u32, pub moving: bool,
-    pub running: bool, pub animation_clock: f32, pub attack_flash: f32, pub skill_flash: f32,
-    pub attack_cd: f32, pub skill_cd: f32, pub heal_cd: f32, pub hurt_cd: f32,
-    exhausted: bool,
-}
-impl Player {
-    fn new() -> Self { Self { pos:V::new(WIDTH/2.,HEIGHT/2.), facing:Direction::S,
-        hp:100.,max_hp:100.,stamina:100.,level:1,xp:0,medkits:2,scrap:0,
-        moving:false,running:false,animation_clock:0.,attack_flash:0.,skill_flash:0.,
-        attack_cd:0.,skill_cd:0.,heal_cd:0.,hurt_cd:0.,exhausted:false } }
-    pub fn xp_goal(&self) -> u32 { 40 + self.level.saturating_mul(20) }
-    fn award_xp(&mut self, amount: u32) {
-        self.xp=self.xp.saturating_add(amount);
-        while self.xp>=self.xp_goal() {
-            self.xp-=self.xp_goal(); self.level+=1; self.max_hp+=8.;
-            self.hp=(self.hp+20.).min(self.max_hp);
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Character{PakGemoy,PakLurus,MasPisang,BangMigas,SiTraktor}
+pub const CHARACTERS:[Character;5]=[Character::PakGemoy,Character::PakLurus,Character::MasPisang,Character::BangMigas,Character::SiTraktor];
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Style{Pulse,Beam,Volley,Orbit,Ram}
+#[derive(Clone,Copy,Debug)]
+pub struct CharacterSpec{pub name:&'static str,pub style:Style,pub weapon:&'static str,pub ultimate:&'static str,pub hp:f32,pub speed:f32,pub damage:f32,pub interval:f32,pub range:f32}
+impl Character{
+    // Names are from the existing asset catalogue. Skill labels and balance are
+    // provisional prototype values, not an asserted reconstruction of lost design notes.
+    pub fn spec(self)->CharacterSpec{
+        match self{
+            Self::PakGemoy=>CharacterSpec{name:"Pak Gemoy",style:Style::Pulse,weapon:"Pulse",ultimate:"Mega Pulse",hp:115.,speed:165.,damage:24.,interval:0.85,range:105.},
+            Self::PakLurus=>CharacterSpec{name:"Pak Lurus",style:Style::Beam,weapon:"Beam",ultimate:"Overdrive Beam",hp:95.,speed:175.,damage:32.,interval:0.70,range:240.},
+            Self::MasPisang=>CharacterSpec{name:"Mas Pisang",style:Style::Volley,weapon:"Volley",ultimate:"Meme Barrage",hp:90.,speed:190.,damage:19.,interval:0.55,range:225.},
+            Self::BangMigas=>CharacterSpec{name:"Bang Migas",style:Style::Orbit,weapon:"Orbit",ultimate:"Energy Storm",hp:105.,speed:170.,damage:15.,interval:0.42,range:125.},
+            Self::SiTraktor=>CharacterSpec{name:"Si Traktor",style:Style::Ram,weapon:"Ram",ultimate:"Titan Charge",hp:130.,speed:155.,damage:38.,interval:1.05,range:145.},
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind { Grunt, Runner, Tank, Boss }
-impl Kind {
-    pub fn radius(self) -> f32 { match self {Self::Grunt=>13.,Self::Runner=>10.,Self::Tank=>21.,Self::Boss=>34.} }
-    fn speed(self) -> f32 { match self {Self::Grunt=>76.,Self::Runner=>128.,Self::Tank=>46.,Self::Boss=>57.} }
-    fn hp(self) -> f32 { match self {Self::Grunt=>38.,Self::Runner=>25.,Self::Tank=>100.,Self::Boss=>360.} }
-    fn damage(self) -> f32 { match self {Self::Grunt=>8.,Self::Runner=>6.,Self::Tank=>15.,Self::Boss=>22.} }
-    fn xp(self) -> u32 { match self {Self::Grunt=>12,Self::Runner=>15,Self::Tank=>28,Self::Boss=>150} }
+#[derive(Clone,Copy,Debug,Default)]
+pub struct Input{pub movement:V,pub dash:bool,pub ultimate:bool}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Phase{Playing,Upgrade,Defeat,Victory}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Upgrade{Weapon,Aura,Power,Haste,Vitality,Magnet,Speed,Recovery,BonusDamage,BonusHealth}
+impl Upgrade{
+    pub fn name(self)->&'static str{match self{Self::Weapon=>"Main weapon",Self::Aura=>"Meme aura",Self::Power=>"Power",Self::Haste=>"Haste",Self::Vitality=>"Vitality",Self::Magnet=>"XP magnet",Self::Speed=>"Agility",Self::Recovery=>"Recovery",Self::BonusDamage=>"Overcharge",Self::BonusHealth=>"Resilience"}}
+    pub fn description(self)->&'static str{match self{Self::Weapon=>"Increase weapon rank",Self::Aura=>"Unlock / improve automatic aura",Self::Power=>"+12% base damage per rank",Self::Haste=>"Faster auto attacks",Self::Vitality=>"+12 max HP and heal 12",Self::Magnet=>"Increase XP pickup radius",Self::Speed=>"+7 movement speed",Self::Recovery=>"Restore 30 HP",Self::BonusDamage=>"+3 weapon damage",Self::BonusHealth=>"+6 max HP and heal 6"}}
 }
-#[derive(Clone, Debug)]
-pub struct Enemy { pub pos: V, pub kind: Kind, pub hp: f32, pub max_hp: f32, pub hit_cd: f32 }
-impl Enemy { fn new(pos: V, kind: Kind, wave: u32) -> Self {
-    let hp = kind.hp()*(1.+0.12*(wave.saturating_sub(1).min(100) as f32));
-    Self { pos,kind,hp,max_hp:hp,hit_cd:0. }
-}}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Item { Medkit, Scrap }
-#[derive(Clone, Debug)]
-pub struct Drop { pub pos: V, pub item: Item, pub ttl: f32 }
-
-#[derive(Clone, Debug)]
-pub struct Game {
-    pub player: Player, pub enemies: Vec<Enemy>, pub loot: Vec<Drop>,
-    pub wave: u32, pub kills: u32, pub elapsed: f32, pub dead: bool,
-    pub pending: u32, pub wave_delay: f32, spawn_cd: f32, boss_pending: bool, rng: u64,
+const RANKED:[Upgrade;7]=[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power,Upgrade::Haste,Upgrade::Vitality,Upgrade::Magnet,Upgrade::Speed];
+const FALLBACK:[Upgrade;3]=[Upgrade::Recovery,Upgrade::BonusDamage,Upgrade::BonusHealth];
+#[derive(Clone,Debug)]
+pub struct Build{pub weapon:u8,pub aura:u8,pub power:u8,pub haste:u8,pub vitality:u8,pub magnet:u8,pub speed:u8,pub evolved:bool,pub bonus_damage:f32}
+impl Default for Build{fn default()->Self{Self{weapon:1,aura:0,power:0,haste:0,vitality:0,magnet:0,speed:0,evolved:false,bonus_damage:0.}}}
+impl Build{
+    pub fn rank(&self,u:Upgrade)->u8{match u{Upgrade::Weapon=>self.weapon,Upgrade::Aura=>self.aura,Upgrade::Power=>self.power,Upgrade::Haste=>self.haste,Upgrade::Vitality=>self.vitality,Upgrade::Magnet=>self.magnet,Upgrade::Speed=>self.speed,_=>0}}
 }
-impl Game {
-    pub fn new(seed: u64) -> Self {
-        Self { player:Player::new(), enemies:Vec::with_capacity(ENEMY_CAP),
-            loot:Vec::with_capacity(LOOT_CAP), wave:1,kills:0,elapsed:0.,dead:false,
-            pending:8,wave_delay:1.,spawn_cd:0.,boss_pending:false,rng:seed.max(1) }
+#[derive(Clone,Debug)]
+pub struct Player{
+    pub character:Character,pub pos:V,pub facing:Direction,pub hp:f32,pub max_hp:f32,
+    pub level:u32,pub xp:u32,pub build:Build,pub dash_cd:f32,pub dash_left:f32,
+    pub ultimate_charge:f32,pub invul:f32,pub moving:bool,pub animation_clock:f32,
+    dash_dir:V,attack_cd:f32,aura_cd:f32
+}
+impl Player{
+    fn new(character:Character)->Self{let s=character.spec();Self{character,pos:V::new(WIDTH/2.,HEIGHT/2.),facing:Direction::S,hp:s.hp,max_hp:s.hp,level:1,xp:0,build:Build::default(),dash_cd:0.,dash_left:0.,ultimate_charge:0.,invul:0.,moving:false,animation_clock:0.,dash_dir:V::new(0.,1.),attack_cd:0.,aura_cd:0.}}
+    pub fn xp_goal(&self)->u32{15u32.saturating_add(self.level.saturating_sub(1).saturating_mul(7))}
+    pub fn magnet_radius(&self)->f32{78.+self.build.magnet as f32*27.}
+    pub fn damage(&self)->f32{
+        let b=&self.build;
+        (self.character.spec().damage*(1.+0.22*(b.weapon.saturating_sub(1) as f32)+0.12*b.power as f32)+b.bonus_damage)
+            *if b.evolved{1.55}else{1.}
     }
-    fn random(&mut self) -> f32 {
-        self.rng ^= self.rng << 13; self.rng ^= self.rng >> 7; self.rng ^= self.rng << 17;
-        ((self.rng >> 40) as u32) as f32 / 16777216.0
+    pub fn interval(&self)->f32{(self.character.spec().interval*(1.-0.075*self.build.haste as f32)).max(0.18)}
+    pub fn range(&self)->f32{self.character.spec().range+12.*self.build.weapon.saturating_sub(1) as f32+if self.build.evolved{45.}else{0.}}
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum Kind{Meme,Runner,Tank,Boss,FinalBoss}
+impl Kind{
+    pub fn radius(self)->f32{match self{Self::Meme=>12.,Self::Runner=>9.,Self::Tank=>20.,Self::Boss=>38.,Self::FinalBoss=>52.}}
+    fn speed(self)->f32{match self{Self::Meme=>78.,Self::Runner=>137.,Self::Tank=>49.,Self::Boss=>67.,Self::FinalBoss=>74.}}
+    fn hp(self)->f32{match self{Self::Meme=>24.,Self::Runner=>17.,Self::Tank=>86.,Self::Boss=>650.,Self::FinalBoss=>4200.}}
+    fn damage(self)->f32{match self{Self::Meme=>8.,Self::Runner=>6.,Self::Tank=>14.,Self::Boss=>24.,Self::FinalBoss=>34.}}
+    fn xp(self)->u32{match self{Self::Meme=>3,Self::Runner=>4,Self::Tank=>9,Self::Boss=>70,Self::FinalBoss=>220}}
+    pub fn boss(self)->bool{matches!(self,Self::Boss|Self::FinalBoss)}
+    pub fn attack_radius(self)->f32{if self==Self::FinalBoss{160.}else{112.}}
+}
+#[derive(Clone,Debug)]
+pub struct Enemy{pub pos:V,pub kind:Kind,pub hp:f32,pub max_hp:f32,pub windup:f32,pub aim:V,attack_cd:f32}
+impl Enemy{
+    fn new(pos:V,kind:Kind,seconds:u32)->Self{
+        let hp=kind.hp()*(1.+seconds as f32/700.);
+        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack_cd:2.}
     }
-    fn spawn(&mut self) -> bool {
-        if self.enemies.len()>=ENEMY_CAP || self.pending==0 { return false; }
-        let kind = if self.boss_pending { Kind::Boss } else {
-            let roll=self.random();
-            if self.wave>=3 && roll<0.18 { Kind::Tank }
-            else if self.wave>=2 && roll<0.44 { Kind::Runner } else { Kind::Grunt }
-        };
-        for _ in 0..24 {
-            let angle=self.random()*std::f32::consts::TAU;
-            let distance=360.+self.random()*170.;
-            let pos=self.player.pos+V::new(angle.cos(),angle.sin())*distance;
-            if !blocked(pos,kind.radius()) && self.enemies.iter().all(|e|(e.pos-pos).len()>e.kind.radius()+kind.radius()) {
-                self.enemies.push(Enemy::new(pos,kind,self.wave));
-                self.pending-=1;
-                self.boss_pending=false;
-                return true;
+}
+#[derive(Clone,Debug)]
+pub struct Gem{pub pos:V,pub value:u32}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum MemeEvent{EnemyRush,MagnetParty,AttackFrenzy}
+impl MemeEvent{
+    pub fn name(self)->&'static str{match self{Self::EnemyRush=>"Meme Rush",Self::MagnetParty=>"Magnet Party",Self::AttackFrenzy=>"Attack Frenzy"}}
+}
+#[derive(Clone,Copy,Debug)]
+pub struct Effect{pub from:V,pub to:V,pub radius:f32,pub ttl:f32,pub ultimate:bool}
+#[derive(Clone,Debug)]
+pub struct Game{
+    pub player:Player,pub enemies:Vec<Enemy>,pub gems:Vec<Gem>,pub effects:Vec<Effect>,
+    pub phase:Phase,pub ticks:u32,pub kills:u32,pub offers:[Upgrade;3],
+    pub stupidity:f32,pub event:Option<MemeEvent>,pub event_left:f32,pub final_defeated:bool,
+    rng:u64,spawn_cd:f32,boss_mask:u8
+}
+impl Game{
+    pub fn new(seed:u64,character:Character)->Self{Self{
+        player:Player::new(character),enemies:Vec::with_capacity(ENEMY_CAP),
+        gems:Vec::with_capacity(GEM_CAP),effects:Vec::with_capacity(EFFECT_CAP),
+        phase:Phase::Playing,ticks:0,kills:0,offers:[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power],
+        stupidity:0.,event:None,event_left:0.,final_defeated:false,rng:seed.max(1),spawn_cd:0.1,boss_mask:0
+    }}
+    pub fn seconds(&self)->u32{self.ticks/TICKS_PER_SECOND}
+    fn random(&mut self)->f32{self.rng^=self.rng<<13;self.rng^=self.rng>>7;self.rng^=self.rng<<17;((self.rng>>40) as u32)as f32/16777216.}
+    fn random_index(&mut self,n:usize)->usize{((self.random()*n as f32)as usize).min(n-1)}
+    fn fx(&mut self,from:V,to:V,radius:f32,ultimate:bool){
+        if self.effects.len()<EFFECT_CAP{self.effects.push(Effect{from,to,radius,ttl:if ultimate{0.45}else{0.15},ultimate});}
+    }
+    fn hit_area(&mut self,center:V,radius:f32,damage:f32){
+        for e in &mut self.enemies{if e.hp>0.&&(e.pos-center).length_sq()<=(radius+e.kind.radius()).powi(2){e.hp-=damage;}}
+    }
+    fn hit_beam(&mut self,origin:V,dir:V,length:f32,width:f32,damage:f32){
+        for e in &mut self.enemies{
+            if e.hp<=0.{continue;}
+            let d=e.pos-origin;let t=d.dot(dir);
+            if t>=0.&&t<=length+e.kind.radius()&&(d-dir*t).len()<=width+e.kind.radius(){e.hp-=damage;}
+        }
+    }
+    fn nearest(&self,range:f32)->Option<usize>{
+        let pos=self.player.pos;
+        self.enemies.iter().enumerate().filter(|(_,e)|e.hp>0.&&(e.pos-pos).length_sq()<=(range+e.kind.radius()).powi(2))
+            .min_by(|(_,a),(_,b)|(a.pos-pos).length_sq().total_cmp(&(b.pos-pos).length_sq())).map(|(i,_)|i)
+    }
+    fn auto_attack(&mut self){
+        if self.player.attack_cd>0.{return;}
+        let range=self.player.range();
+        let Some(i)=self.nearest(range)else{return;};
+        let origin=self.player.pos;let target=self.enemies[i].pos;
+        let dir=(target-origin).unit();let dmg=self.player.damage();let evolved=self.player.build.evolved;
+        let style=self.player.character.spec().style;
+        self.player.attack_cd=self.player.interval()*if self.event==Some(MemeEvent::AttackFrenzy){0.65}else{1.};
+        match style{
+            Style::Pulse|Style::Orbit=>{
+                self.hit_area(origin,range,dmg);self.fx(origin,origin,range,false);
+            }
+            Style::Beam=>{
+                let direction=if dir.len()>0.{dir}else{self.player.facing.vector()};
+                self.hit_beam(origin,direction,range,if evolved{33.}else{15.},dmg);
+                self.fx(origin,origin+direction*range,0.,false);
+            }
+            Style::Volley=>{
+                let mut hits:[Option<usize>;5]=[None;5];
+                let limit=if evolved{5}else{3};
+                for slot in 0..limit{
+                    let idx=self.enemies.iter().enumerate().filter(|(j,e)|e.hp>0.&&!hits.contains(&Some(*j))&&(e.pos-origin).length_sq()<=(range+e.kind.radius()).powi(2))
+                        .min_by(|(_,a),(_,b)|(a.pos-origin).length_sq().total_cmp(&(b.pos-origin).length_sq())).map(|(j,_)|j);
+                    let Some(j)=idx else{break};hits[slot]=Some(j);
+                    let to=self.enemies[j].pos;self.enemies[j].hp-=dmg;self.fx(origin,to,0.,false);
+                }
+            }
+            Style::Ram=>{
+                let center=origin+dir*range*0.55;
+                self.hit_area(center,range*0.62,dmg);self.fx(center,center,range*0.62,false);
             }
         }
-        false
     }
-    fn drop_item(&mut self, pos: V, boss: bool) {
-        if self.loot.len()>=LOOT_CAP { return; }
-        let roll=self.random();
-        let item=if boss || roll<0.20 { Some(Item::Medkit) }
-            else if roll<0.68 { Some(Item::Scrap) } else { None };
-        if let Some(item)=item { self.loot.push(Drop{pos,item,ttl:40.}); }
+    fn ultimate(&mut self){
+        if self.player.ultimate_charge<99.99{return;}
+        self.player.ultimate_charge=0.;
+        let origin=self.player.pos;let damage=self.player.damage();let style=self.player.character.spec().style;
+        match style{
+            Style::Pulse=>{self.hit_area(origin,290.,damage*4.);self.fx(origin,origin,290.,true);self.player.hp=(self.player.hp+15.).min(self.player.max_hp);}
+            Style::Beam=>{let dir=self.nearest(520.).map(|i|(self.enemies[i].pos-origin).unit()).filter(|v|v.len()>0.).unwrap_or(self.player.facing.vector());
+                self.hit_beam(origin,dir,520.,65.,damage*7.);self.fx(origin,origin+dir*520.,0.,true);}
+            Style::Volley=>{for e in &mut self.enemies{if (e.pos-origin).len()<=400.{e.hp-=damage*5.;}}
+                self.fx(origin,origin,400.,true);}
+            Style::Orbit=>{self.hit_area(origin,340.,damage*6.);self.fx(origin,origin,340.,true);self.player.invul=self.player.invul.max(1.5);}
+            Style::Ram=>{let center=origin+self.player.facing.vector()*145.;self.hit_area(center,235.,damage*5.);
+                self.fx(center,center,235.,true);self.player.dash_cd=0.;}
+        }
     }
-    /// Exactly one fixed simulation tick. No wall clock or graphics dependencies.
-    pub fn tick(&mut self, input: Input) {
-        if self.dead { return; }
-        let dt=STEP;
-        self.elapsed+=dt;
+    fn spawn_enemy(&mut self,kind:Kind)->bool{
+        if self.enemies.len()>=ENEMY_CAP||(!kind.boss()&&self.enemies.len()>=ENEMY_CAP-4){return false;}
+        let angle=self.random()*std::f32::consts::TAU;
+        let radius=if kind.boss(){440.}else{400.+self.random()*200.};
+        let p=self.player.pos;
+        let mut pos=bound(p+V::new(angle.cos(),angle.sin())*radius,kind.radius());
+        if (pos-p).len()<230.{pos=bound(p+V::new(-angle.cos(),-angle.sin())*radius,kind.radius());}
+        let seconds=self.seconds();
+        self.enemies.push(Enemy::new(pos,kind,seconds));true
+    }
+    fn spawn_tick(&mut self){
+        let secs=self.seconds();
+        for (i,time) in BOSS_TIMES.iter().enumerate(){
+            let bit=1u8<<i;
+            if secs>=*time&&self.boss_mask&bit==0{
+                let kind=if i==3{Kind::FinalBoss}else{Kind::Boss};
+                if self.spawn_enemy(kind){self.boss_mask|=bit;}
+            }
+        }
+        if secs>=RUN_SECONDS{return;}
+        self.spawn_cd=(self.spawn_cd-STEP).max(0.);
+        if self.spawn_cd>0.{return;}
+        let pressure=(secs as f32/RUN_SECONDS as f32).min(1.);
+        let batch=1+(secs/240).min(4);
+        for _ in 0..batch{
+            let roll=self.random();
+            let kind=if secs>=120&&roll<0.15+pressure*0.15{Kind::Tank}else if secs>=45&&roll<0.42+pressure*0.22{Kind::Runner}else{Kind::Meme};
+            if !self.spawn_enemy(kind){break;}
+        }
+        self.spawn_cd=(0.85-0.52*pressure)*if self.event==Some(MemeEvent::EnemyRush){0.60}else{1.};
+    }
+    fn add_gem(&mut self,pos:V,value:u32){
+        if self.gems.len()<GEM_CAP{self.gems.push(Gem{pos,value});}
+        else if let Some(g)=self.gems.iter_mut().min_by(|a,b|(a.pos-pos).length_sq().total_cmp(&(b.pos-pos).length_sq())){g.value=g.value.saturating_add(value);}
+    }
+    fn reap(&mut self){
+        let mut i=0;
+        while i<self.enemies.len(){
+            if self.enemies[i].hp<=0.{
+                let e=self.enemies.swap_remove(i);self.kills=self.kills.saturating_add(1);
+                self.add_gem(e.pos,e.kind.xp());
+                self.player.ultimate_charge=(self.player.ultimate_charge+if e.kind.boss(){18.}else{1.8}).min(100.);
+                if self.event.is_none(){self.stupidity=(self.stupidity+if e.kind.boss(){15.}else{0.35}).min(100.);}
+                if e.kind==Kind::FinalBoss{self.final_defeated=true;}
+            }else{i+=1;}
+        }
+    }
+    fn collect(&mut self){
+        let pos=self.player.pos;
+        let radius=self.player.magnet_radius()*if self.event==Some(MemeEvent::MagnetParty){3.}else{1.};
+        let mut i=0;
+        while i<self.gems.len(){
+            let d=pos-self.gems[i].pos;let distance=d.len();
+            if distance<=18.{
+                let g=self.gems.swap_remove(i);self.player.xp=self.player.xp.saturating_add(g.value);
+            }else{if distance<=radius{self.gems[i].pos=self.gems[i].pos+d.unit()*(330.*STEP).min(distance);}i+=1;}
+        }
+    }
+    fn offer_if_ready(&mut self){
+        if self.phase!=Phase::Playing||self.player.xp<self.player.xp_goal(){return;}
+        let cost=self.player.xp_goal();
+        self.player.xp-=cost;self.player.level=self.player.level.saturating_add(1);
+        let mut pool:Vec<Upgrade>=RANKED.iter().copied().filter(|u|self.player.build.rank(*u)<5).collect();
+        if pool.len()<3{pool.extend(FALLBACK);}
+        for i in 0..3{let j=self.random_index(pool.len());self.offers[i]=pool.swap_remove(j);}
+        self.phase=Phase::Upgrade;
+    }
+    /// Only the current three offers can be chosen; gameplay and clock remain paused.
+    pub fn choose(&mut self,index:usize)->bool{
+        if self.phase!=Phase::Upgrade||index>=3{return false;}
+        let u=self.offers[index];let p=&mut self.player;let b=&mut p.build;
+        match u{
+            Upgrade::Weapon=>b.weapon+=1,Upgrade::Aura=>b.aura+=1,Upgrade::Power=>b.power+=1,
+            Upgrade::Haste=>b.haste+=1,Upgrade::Magnet=>b.magnet+=1,Upgrade::Speed=>b.speed+=1,
+            Upgrade::Vitality=>{b.vitality+=1;p.max_hp+=12.;p.hp=(p.hp+12.).min(p.max_hp);}
+            Upgrade::Recovery=>p.hp=(p.hp+30.).min(p.max_hp),
+            Upgrade::BonusDamage=>b.bonus_damage=(b.bonus_damage+3.).min(10000.),
+            Upgrade::BonusHealth=>{p.max_hp+=6.;p.hp=(p.hp+6.).min(p.max_hp);}
+        }
+        // Prototype evolution rule: max starting weapon plus rank-three aura.
+        if b.weapon>=5&&b.aura>=3{b.evolved=true;}
+        self.phase=Phase::Playing;self.offer_if_ready();true
+    }
+    fn event_tick(&mut self){
+        if self.event.is_some(){
+            self.event_left=(self.event_left-STEP).max(0.);
+            if self.event_left<=0.{self.event=None;}
+        }else{
+            self.stupidity=(self.stupidity+STEP*1.35).min(100.);
+            if self.stupidity>=100.{
+                let roll=self.random_index(3);
+                self.event=Some([MemeEvent::EnemyRush,MemeEvent::MagnetParty,MemeEvent::AttackFrenzy][roll]);
+                self.stupidity=0.;self.event_left=12.;
+            }
+        }
+    }
+    fn enemy_tick(&mut self){
+        let pos=self.player.pos;let speed_factor=if self.event==Some(MemeEvent::EnemyRush){1.3}else{1.};
+        let mut hurt=0.;
+        // Bounded linear pass. Bosses telegraph fixed-target attacks; dash grants immunity.
+        for e in &mut self.enemies{
+            if e.hp<=0.{continue;}
+            if e.kind.boss(){
+                if e.windup>0.{
+                    e.windup=(e.windup-STEP).max(0.);
+                    if e.windup==0.&& (pos-e.aim).len()<=e.kind.attack_radius()+15.{hurt=f32::max(hurt,e.kind.damage());}
+                    continue;
+                }
+                e.attack_cd=(e.attack_cd-STEP).max(0.);
+                if e.attack_cd<=0.&&(pos-e.pos).len()<260.{
+                    e.aim=pos;e.windup=if e.kind==Kind::FinalBoss{0.72}else{0.95};e.attack_cd=if e.kind==Kind::FinalBoss{1.7}else{2.8};continue;
+                }
+            }
+            let d=pos-e.pos;let dist=d.len();let reach=e.kind.radius()+15.;
+            if dist>reach{
+                let speed=(e.kind.speed()*speed_factor*STEP).min(dist-reach);
+                e.pos=bound(e.pos+d.unit()*speed,e.kind.radius());
+            }
+            if (pos-e.pos).len()<=reach+1.{hurt=f32::max(hurt,if e.kind.boss(){e.kind.damage()*0.5}else{e.kind.damage()});}
+        }
+        if hurt>0.&&self.player.invul<=0.{
+            self.player.hp=(self.player.hp-hurt).max(0.);self.player.invul=0.50;
+        }
+    }
+    pub fn tick(&mut self,input:Input){
+        if self.phase!=Phase::Playing{return;}
+        self.ticks=self.ticks.saturating_add(1);
+        self.event_tick();
         {
             let p=&mut self.player;
-            p.attack_cd=(p.attack_cd-dt).max(0.);
-            p.skill_cd=(p.skill_cd-dt).max(0.);
-            p.heal_cd=(p.heal_cd-dt).max(0.);
-            p.hurt_cd=(p.hurt_cd-dt).max(0.);
-            p.attack_flash=(p.attack_flash-dt).max(0.);
-            p.skill_flash=(p.skill_flash-dt).max(0.);
+            p.attack_cd=(p.attack_cd-STEP).max(0.);p.aura_cd=(p.aura_cd-STEP).max(0.);
+            p.dash_cd=(p.dash_cd-STEP).max(0.);p.invul=(p.invul-STEP).max(0.);
+            p.ultimate_charge=(p.ultimate_charge+STEP*0.75).min(100.);
             let raw=input.movement;
-            let movement=if raw.x.is_finite()&&raw.y.is_finite()&&raw.len()>0.12 { raw.limit() } else {V::default()};
-            if movement.len()>0. { p.facing=Direction::from_vector(movement); }
-            if p.exhausted && p.stamina>=25. { p.exhausted=false; }
-            let wants_run=input.sprint && movement.len()>0. && !p.exhausted;
-            if wants_run {
-                p.stamina=(p.stamina-32.*dt).max(0.);
-                if p.stamina==0. { p.exhausted=true; }
-            } else { p.stamina=(p.stamina+24.*dt).min(100.); }
+            let mov=if raw.x.is_finite()&&raw.y.is_finite()&&raw.len()>0.12{raw.limit()}else{V::default()};
+            if mov.len()>0.{p.facing=Direction::from_vector(mov);}
+            if input.dash&&p.dash_cd<=0.&&p.dash_left<=0.{
+                p.dash_dir=if mov.len()>0.{mov.unit()}else{p.facing.vector()};
+                p.dash_left=0.20;p.dash_cd=DASH_CD;p.invul=p.invul.max(0.28);
+            }
             let old=p.pos;
-            p.pos=move_body(old,movement*if wants_run { 235.*dt } else { 145.*dt },15.);
+            if p.dash_left>0.{p.pos=bound(old+p.dash_dir*(620.*STEP),15.);p.dash_left=(p.dash_left-STEP).max(0.);}
+            else{p.pos=bound(old+mov*((p.character.spec().speed+p.build.speed as f32*7.)*STEP),15.);}
             p.moving=(p.pos-old).len()>0.01;
-            p.running=p.moving&&wants_run;
-            if p.moving { p.animation_clock+=dt*if p.running {1.6}else{1.}; } else {p.animation_clock=0.;}
-            if input.heal && p.heal_cd<=0. && p.medkits>0 && p.hp<p.max_hp-1. {
-                p.medkits-=1; p.hp=(p.hp+35.).min(p.max_hp); p.heal_cd=1.0;
-            }
-            let attack=input.attack&&p.attack_cd<=0.;
-            let skill=input.skill&&p.skill_cd<=0.;
-            if attack {p.attack_cd=0.38;p.attack_flash=0.14;}
-            if skill {p.skill_cd=5.;p.skill_flash=0.28;}
-            if attack||skill {
-                let facing=p.facing.vector();
-                for e in &mut self.enemies {
-                    let offset=e.pos-p.pos; let d=offset.len();
-                    if attack && d<=ATTACK_RANGE+e.kind.radius() && (d<1.||facing.dot(offset.unit())>=0.15) {
-                        e.hp-=24.+p.level as f32*3.;
-                    }
-                    if skill && d<=SKILL_RANGE+e.kind.radius() {e.hp-=45.+p.level as f32*5.;}
-                }
-            }
+            if p.moving{p.animation_clock+=STEP;}else{p.animation_clock=0.;}
         }
-        let mut i=0;
-        while i<self.enemies.len() {
-            if self.enemies[i].hp<=0. {
-                let e=self.enemies.swap_remove(i); self.kills+=1;
-                self.player.award_xp(e.kind.xp()); self.drop_item(e.pos,e.kind==Kind::Boss);
-            } else { i+=1; }
+        for fx in &mut self.effects{fx.ttl-=STEP;}
+        self.effects.retain(|f|f.ttl>0.);
+        self.spawn_tick();
+        if input.ultimate{self.ultimate();}
+        self.auto_attack();
+        if self.player.build.aura>0&&self.player.aura_cd<=0.{
+            let rank=self.player.build.aura as f32;let origin=self.player.pos;let radius=60.+rank*18.;
+            self.player.aura_cd=0.80;self.hit_area(origin,radius,7.+rank*6.);self.fx(origin,origin,radius,false);
         }
-        let pos=self.player.pos;
-        for e in &mut self.enemies {
-            e.hit_cd=(e.hit_cd-dt).max(0.);
-            let offset=pos-e.pos; let reach=e.kind.radius()+15.+5.;
-            if offset.len()>reach {
-                let delta=offset.unit()*e.kind.speed()*dt;
-                let old=e.pos;
-                e.pos=move_body(old,delta,e.kind.radius());
-                // Minimal obstacle steering; replace with navigation grid for production maps.
-                if (e.pos-old).len()<0.01 {
-                    let side=V::new(-delta.y,delta.x);
-                    let moved=move_body(old,side,e.kind.radius());
-                    e.pos=if (moved-old).len()>0.01 {moved} else {move_body(old,side*(-1.),e.kind.radius())};
-                }
-            }
-            if (pos-e.pos).len()<=reach && e.hit_cd<=0. && self.player.hurt_cd<=0. {
-                self.player.hp=(self.player.hp-e.kind.damage()).max(0.);
-                self.player.hurt_cd=0.32; e.hit_cd=0.9;
-            }
-        }
-        // Pairwise separation is bounded by ENEMY_CAP. Prevent enemy stacks without
-        // letting separation tunnel through the environment.
-        for a in 0..self.enemies.len() {
-            for b in a+1..self.enemies.len() {
-                let (left,right)=self.enemies.split_at_mut(b);
-                let e=&mut left[a]; let f=&mut right[0];
-                let delta=f.pos-e.pos; let distance=delta.len();
-                let overlap=e.kind.radius()+f.kind.radius()-distance;
-                if overlap>0. {
-                    let n=if distance>0.001 {delta.unit()}else{V::new(1.,0.)};
-                    let push=n*(overlap*0.25).min(3.);
-                    e.pos=move_body(e.pos,push*(-1.),e.kind.radius());
-                    f.pos=move_body(f.pos,push,f.kind.radius());
-                }
-            }
-        }
-        for item in &mut self.loot {
-            item.ttl-=dt;
-            if item.ttl>0. && (item.pos-pos).len()<=30. {
-                match item.item {Item::Medkit=>self.player.medkits+=1,Item::Scrap=>self.player.scrap+=1}
-                item.ttl=0.;
-            }
-        }
-        self.loot.retain(|d|d.ttl>0.);
-        if self.player.hp<=0. {self.dead=true;return;}
-        if self.wave_delay>0. {self.wave_delay=(self.wave_delay-dt).max(0.);}
-        else if self.pending>0 {
-            self.spawn_cd=(self.spawn_cd-dt).max(0.);
-            if self.spawn_cd<=0. {
-                self.spawn_cd=if self.spawn(){(0.72-0.025*self.wave as f32).max(0.22)}else{0.15};
-            }
-        } else if self.enemies.is_empty() {
-            self.wave+=1; self.pending=(6+self.wave.saturating_mul(2)).min(72);
-            self.boss_pending=self.wave%5==0; self.wave_delay=2.;
-        }
+        self.reap();self.enemy_tick();self.collect();
+        if self.player.hp<=0.{self.phase=Phase::Defeat;return;}
+        if self.seconds()>=RUN_SECONDS&&self.final_defeated{self.phase=Phase::Victory;return;}
+        self.offer_if_ready();
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn advance(g:&mut Game,input:Input,n:usize){for _ in 0..n{g.tick(input)}}
-    #[test] fn all_eight_directions() {
-        for direction in [Direction::E,Direction::SE,Direction::S,Direction::SW,Direction::W,Direction::NW,Direction::N,Direction::NE] {
-            assert_eq!(Direction::from_vector(direction.vector()),direction);
-        }
-    }
-    #[test] fn diagonal_speed_is_normalized(){
-        let mut a=Game::new(1);let mut b=a.clone();
-        a.tick(Input{movement:V::new(1.,0.),..Input::default()});
-        b.tick(Input{movement:V::new(1.,1.),..Input::default()});
-        let start=V::new(WIDTH/2.,HEIGHT/2.);
-        assert!(((a.player.pos-start).len()-(b.player.pos-start).len()).abs()<0.001);
-    }
-    #[test] fn collision_blocks_boundary_and_wall(){
-        assert_eq!(move_body(V::new(15.,100.),V::new(-3.,0.),15.).x,15.);
-        assert_eq!(move_body(V::new(345.,300.),V::new(4.,0.),15.).x,345.);
-    }
-    #[test] fn exhaustion_recovers(){
-        let mut g=Game::new(7);g.player.stamina=0.1;
-        let input=Input{movement:V::new(1.,0.),sprint:true,..Input::default()};
-        g.tick(input);assert!(g.player.exhausted);
-        g.tick(input);assert!(!g.player.running);
-        advance(&mut g,Input::default(),90);
-        g.tick(input);assert!(g.player.running);assert!(!g.player.exhausted);
-    }
-    #[test] fn heal_consumes_once_and_clamps(){
-        let mut g=Game::new(1);g.player.hp=80.;
-        g.tick(Input{heal:true,..Input::default()});
-        assert_eq!(g.player.hp,100.);assert_eq!(g.player.medkits,1);
-        g.tick(Input{heal:true,..Input::default()});assert_eq!(g.player.medkits,1);
-    }
-    #[test] fn attack_awards_xp_only_once(){
-        let mut g=Game::new(1);g.player.facing=Direction::E;
-        let mut e=Enemy::new(g.player.pos+V::new(55.,0.),Kind::Grunt,1);e.hp=1.;
-        g.enemies.push(e);g.tick(Input{attack:true,..Input::default()});
-        assert_eq!(g.kills,1);assert_eq!(g.player.xp,12);assert!(g.enemies.is_empty());
-        g.tick(Input{attack:true,..Input::default()});assert_eq!(g.kills,1);
-    }
-    #[test] fn wave_five_boss(){
-        let mut g=Game::new(1);g.wave=4;g.pending=0;g.wave_delay=0.;
-        g.tick(Input::default());assert_eq!(g.wave,5);assert!(g.boss_pending);
-        g.wave_delay=0.;g.tick(Input::default());
-        assert!(g.enemies.iter().any(|e|e.kind==Kind::Boss));
-    }
-    #[test] fn automatic_spawn_and_seeded_simulation(){
-        let mut a=Game::new(5);let mut b=Game::new(5);
-        advance(&mut a,Input::default(),180);advance(&mut b,Input::default(),180);
-        assert!(!a.enemies.is_empty());assert_eq!(a.enemies.len(),b.enemies.len());
-        assert_eq!(a.enemies[0].pos,b.enemies[0].pos);
-        assert!(a.enemies.len()<=ENEMY_CAP);
-    }
-    #[test] fn loot_pickup_and_level_up(){
-        let mut g=Game::new(1);g.player.xp=59;g.player.award_xp(12);
-        assert_eq!(g.player.level,2);assert_eq!(g.player.xp,11);assert_eq!(g.player.max_hp,108.);
-        g.loot.push(Drop{pos:g.player.pos,item:Item::Scrap,ttl:10.});
-        g.tick(Input::default());assert_eq!(g.player.scrap,1);assert!(g.loot.is_empty());
-    }
-    #[test] fn death_freezes_simulation(){
-        let mut g=Game::new(1);g.player.hp=1.;
-        g.enemies.push(Enemy::new(g.player.pos,Kind::Grunt,1));
-        g.tick(Input::default());assert!(g.dead);let t=g.elapsed;
-        g.tick(Input::default());assert_eq!(t,g.elapsed);
-    }
-}
+mod tests;

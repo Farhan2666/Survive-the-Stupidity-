@@ -1,19 +1,26 @@
-# Development checkpoint: v0.1.0 Foundation + Android CI
-- [x] Add Rust crate with isolated deterministic simulation and optional Macroquad client.
-- [x] Implement 8-direction facing and normalized analog movement, walls, stamina recovery.
-- [x] Implement directional attack, area skill, cooldown, health and medkit use.
-- [x] Implement enemy waves, three regular enemy archetypes, boss every fifth wave.
-- [x] Implement random drops (including no drop), pickup, scrap, XP and level progression.
-- [x] Implement death/retry, test arena, camera, touch joystick and keyboard input.
-- [x] Author unit tests and development instructions.
-- [x] Add GitHub Actions gameplay test, desktop compile, native APK packaging, signing, payload checks, artifact upload and gated main-only prerelease.
-- [x] Set Android API 23 minimum, landscape, ARMv7 and ARM64 testing targets.
-- [x] First CI run 49069531158: ten unit tests passed with and without client; desktop release build passed (Rust 1.100.1).
-- [x] Diagnosed first Android failure: Docker SDK lacked android-29/android.jar; replaced legacy Docker packager with pinned compatible fork, explicit SDK 35, NDK r28 and Rust 1.95.0. Retry pending.
-- [ ] Confirm Android APK build, inspect signature and native payload verification, install on device.
-- [ ] Verify multitouch, pause/resume, rotation, 60 FPS performance on physical Android.
-- [ ] Commit verified Cargo.lock after first successful Android run. Packager source revision and NDK already pinned.
-- [ ] Validate archived art metadata and bind animation state/direction to actual sprites.
-- [ ] Implement real map, navigation, inventory/equipment, story, NPC, save, settings and audio.
-- [ ] Merge to main only after complete Android workflow verification.
-Existing asset batches are not modified. Do not mark pending checks as passed.
+# Development checkpoint: v0.3.0 — corrected action survival roguelite
+
+Authoritative next development branch: dev/roguelite-core. See DESIGN.md before further changes.
+The abandoned dev/inventory-progression branch is retained for history only. It is NOT a basis for future gameplay.
+Based on dev/rust-foundation at a9b6bcea05b7be1e95d44723e8c358f48c805246 to preserve the Android SDK fix.
+
+- [x] Restore original STS direction: Epic + Meme, Republic Absurdia, HoloCure / Vampire Survivors style.
+- [x] Replace manual combat and inventory loop with five selectable fictional characters and automatic attack profiles.
+- [x] Add eight-direction movement, manual dash with cooldown/invulnerability, manual charge-based ultimate.
+- [x] Implement timer-driven horde spawning, scaling, boss telegraphs and four scheduled boss encounters.
+- [x] Implement XP gems, magnet pickup and paused, distinct three-choice upgrade offers with sequential level-ups.
+- [x] Implement ranked build and prototype weapon evolution, Stupidity Meter and three timed random events.
+- [x] Implement 20-minute victory gate, defeat/retry, selection and level-up UI with touch and keyboard.
+- [x] Add 18 regression tests for corrected core (not executed at authoring).
+- [x] Preserve asset archive and the existing Rust + Macroquad Android build pipeline.
+- [ ] Confirm corrected core tests, desktop build, Android APK and real-device runtime/performance.
+- [ ] Fix any CI failures before main; commit verified Cargo.lock and pin tested toolchain dependencies.
+- [ ] Restore original detailed character ability design if recovered; balance prototype values.
+- [ ] Implement proper projectile animations, expanded weapons/evolutions, boss patterns, stage art.
+- [ ] Implement permanent Mastery, Meme Points, unlocks, outfits, achievements, save, modes and audio.
+- [ ] Integrate existing sprite batches and validate full 8-direction animation coverage.
+- [ ] Merge corrected branch into main only after required checks.
+
+Old v0.1.0 CI passed ten tests and desktop build; this does NOT validate v0.3.0.
+Android first attempt failed due to missing android-29/android.jar; fixed toolchain branch was still running
+when this branch was prepared. No APK or real-world 60 FPS claim until verified.

@@ -1,0 +1,99 @@
+use super::*;
+fn game()->Game{Game::new(7,Character::PakGemoy)}
+fn advance(g:&mut Game,n:usize,input:Input){for _ in 0..n{g.tick(input);}}
+#[test]fn character_catalogue_is_distinct(){
+    for (i,a) in CHARACTERS.iter().enumerate(){for b in &CHARACTERS[i+1..]{
+        assert_ne!(a.spec().name,b.spec().name);assert_ne!(a.spec().style,b.spec().style);
+    }}
+}
+#[test]fn all_directions_and_normalized_diagonal(){
+    for d in [Direction::E,Direction::SE,Direction::S,Direction::SW,Direction::W,Direction::NW,Direction::N,Direction::NE]{assert_eq!(Direction::from_vector(d.vector()),d);}
+    let mut a=game();let mut b=a.clone();let p=a.player.pos;
+    a.tick(Input{movement:V::new(1.,0.),..Input::default()});b.tick(Input{movement:V::new(1.,1.),..Input::default()});
+    assert!(((a.player.pos-p).len()-(b.player.pos-p).len()).abs()<0.001);
+}
+#[test]fn attack_is_automatic_and_kill_drops_xp(){
+    let mut g=game();let pos=g.player.pos+V::new(70.,0.);
+    let mut e=Enemy::new(pos,Kind::Meme,0);e.hp=1.;g.enemies.push(e);
+    g.tick(Input::default());
+    assert_eq!(g.kills,1);assert_eq!(g.player.xp,0);assert_eq!(g.gems.len(),1);assert_eq!(g.gems[0].value,3);
+}
+#[test]fn pickup_gives_xp_and_opens_three_distinct_choices(){
+    let mut g=game();g.add_gem(g.player.pos,15);g.tick(Input::default());
+    assert_eq!(g.phase,Phase::Upgrade);assert_eq!(g.player.level,2);
+    assert_ne!(g.offers[0],g.offers[1]);assert_ne!(g.offers[0],g.offers[2]);assert_ne!(g.offers[1],g.offers[2]);
+}
+#[test]fn levelup_pauses_time_and_rejects_invalid_or_double_choice(){
+    let mut g=game();g.player.xp=15;g.tick(Input::default());let t=g.ticks;let pos=g.player.pos;
+    advance(&mut g,60,Input{movement:V::new(1.,0.),dash:true,ultimate:true});
+    assert_eq!(g.ticks,t);assert_eq!(g.player.pos,pos);
+    assert!(!g.choose(3));assert!(g.choose(0));assert!(!g.choose(0));assert_eq!(g.phase,Phase::Playing);
+}
+#[test]fn multiple_levels_are_sequential(){
+    let mut g=game();g.player.xp=37;g.tick(Input::default());
+    assert_eq!(g.player.level,2);assert!(g.choose(0));assert_eq!(g.player.level,3);assert_eq!(g.phase,Phase::Upgrade);
+    assert!(g.choose(0));assert_eq!(g.phase,Phase::Playing);
+}
+#[test]fn evolution_requires_weapon_and_aura(){
+    let mut g=game();g.player.build.weapon=4;g.player.build.aura=2;g.phase=Phase::Upgrade;
+    g.offers=[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power];assert!(g.choose(0));assert!(!g.player.build.evolved);
+    g.phase=Phase::Upgrade;g.offers=[Upgrade::Aura,Upgrade::Power,Upgrade::Haste];let damage=g.player.damage();
+    assert!(g.choose(0));assert!(g.player.build.evolved);assert!(g.player.damage()>damage);
+}
+#[test]fn maxed_build_still_offers_three_choices(){
+    let mut g=game();g.player.build=Build{weapon:5,aura:5,power:5,haste:5,vitality:5,magnet:5,speed:5,evolved:true,bonus_damage:0.};
+    g.player.xp=15;g.tick(Input::default());
+    assert_eq!(g.phase,Phase::Upgrade);assert!(g.offers.iter().all(|u|FALLBACK.contains(u)));
+    assert_ne!(g.offers[0],g.offers[1]);assert_ne!(g.offers[1],g.offers[2]);assert_ne!(g.offers[0],g.offers[2]);
+}
+#[test]fn dash_has_cooldown_and_immunity(){
+    let mut g=game();let start=g.player.pos;g.tick(Input{movement:V::new(1.,0.),dash:true,..Input::default()});
+    assert!(g.player.dash_cd>3.);assert!(g.player.invul>0.);assert!(g.player.pos.x-start.x>9.);
+    advance(&mut g,20,Input::default());let cd=g.player.dash_cd;g.tick(Input{dash:true,..Input::default()});
+    assert!(g.player.dash_cd<cd);assert_eq!(g.player.dash_left,0.);
+}
+#[test]fn ultimate_requires_energy_and_consumes_charge(){
+    let mut g=game();let pos=g.player.pos+V::new(180.,0.);let mut e=Enemy::new(pos,Kind::Tank,0);e.hp=80.;g.enemies.push(e);
+    g.tick(Input{ultimate:true,..Input::default()});assert_eq!(g.enemies.len(),1);
+    g.player.ultimate_charge=100.;g.tick(Input{ultimate:true,..Input::default()});
+    assert_eq!(g.kills,1);assert!(g.player.ultimate_charge<5.);
+}
+#[test]fn stupidity_meter_triggers_and_expires(){
+    let mut g=game();g.stupidity=100.;g.tick(Input::default());assert!(g.event.is_some());assert_eq!(g.stupidity,0.);
+    g.event_left=STEP*0.5;g.tick(Input::default());assert!(g.event.is_none());
+}
+#[test]fn spawning_depends_on_time_not_clearing_wave(){
+    let mut g=game();advance(&mut g,120,Input::default());let n=g.enemies.len();assert!(n>=2);
+    advance(&mut g,60,Input::default());assert!(g.enemies.len()>=n);
+}
+#[test]fn timed_boss_spawns_once(){
+    let mut g=game();g.ticks=300*60-1;g.tick(Input::default());assert_eq!(g.enemies.iter().filter(|e|e.kind==Kind::Boss).count(),1);
+    g.tick(Input::default());assert_eq!(g.enemies.iter().filter(|e|e.kind==Kind::Boss).count(),1);
+}
+#[test]fn final_boss_and_victory_gate(){
+    let mut g=game();g.ticks=1140*60-1;g.tick(Input::default());assert!(g.enemies.iter().any(|e|e.kind==Kind::FinalBoss));
+    g.ticks=1200*60-1;g.tick(Input::default());assert_ne!(g.phase,Phase::Victory);
+    g.phase=Phase::Playing;for e in &mut g.enemies{if e.kind==Kind::FinalBoss{e.hp=0.;}}
+    g.tick(Input::default());assert_eq!(g.phase,Phase::Victory);
+}
+#[test]fn caps_preserve_xp(){
+    let mut g=game();
+    for _ in 0..GEM_CAP+15{g.add_gem(V::new(100.,100.),2);}
+    assert_eq!(g.gems.len(),GEM_CAP);assert_eq!(g.gems.iter().map(|x|x.value).sum::<u32>(),(GEM_CAP as u32+15)*2);
+    for _ in 0..ENEMY_CAP+20{g.spawn_enemy(Kind::Meme);}
+    assert_eq!(g.enemies.len(),ENEMY_CAP-4);assert!(g.spawn_enemy(Kind::Boss));
+}
+#[test]fn defeat_stops_simulation(){
+    let mut g=game();g.player.hp=1.;g.player.attack_cd=1.;
+    g.enemies.push(Enemy::new(g.player.pos,Kind::Meme,0));g.tick(Input::default());
+    assert_eq!(g.phase,Phase::Defeat);let t=g.ticks;g.tick(Input::default());assert_eq!(g.ticks,t);
+}
+#[test]fn boss_telegraph_can_be_dodged(){
+    let mut g=game();let mut e=Enemy::new(g.player.pos+V::new(100.,0.),Kind::Boss,0);e.attack_cd=0.;
+    g.enemies.push(e);g.player.attack_cd=2.;g.tick(Input::default());assert!(g.enemies[0].windup>0.);
+    let hp=g.player.hp;g.enemies[0].windup=STEP*0.5;g.player.invul=0.3;g.tick(Input::default());assert_eq!(g.player.hp,hp);
+}
+#[test]fn seeded_runs_match(){
+    let mut a=game();let mut b=game();advance(&mut a,90,Input::default());advance(&mut b,90,Input::default());
+    assert_eq!(a.enemies.len(),b.enemies.len());assert_eq!(a.enemies[0].pos,b.enemies[0].pos);
+}

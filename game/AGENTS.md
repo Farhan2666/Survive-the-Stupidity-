@@ -1,8 +1,9 @@
 # Development instructions
-Read PROGRESS.md first. Avoid loading the binary asset archives unless working on
-asset import. Keep simulation independent of renderer; use fixed steps for game
-rules and tests. Preserve asset quality and original archives. Debug shapes are
-never final assets. Keep Android build requirements and desktop compatibility
-in mind. Add tests for gameplay bugs and update progress truthfully. Use a
-development branch until verification passes. Never claim 60 FPS or APK success
-without measuring/building.
+Read DESIGN.md and PROGRESS.md first. The original STS genre is automatic-attack survival roguelite.
+Never continue dev/inventory-progression or import There Is No Tomorrow's crafting, storage bag, manual attack,
+food/water or exploration RPG loop. Use fictional parody names, not real names.
+Keep core independent from renderer; fixed step, bounded enemies/gems/effects, pause during upgrade.
+Do not modify or recompress asset archives. Inspect only relevant code and metadata.
+Add tests when changing gameplay; record actual CI and device results accurately.
+Keep Android and desktop compatible. Do not merge to main before compilation, gameplay tests and APK validation.
+Do not claim performance or final visual quality from diagnostic shapes.
