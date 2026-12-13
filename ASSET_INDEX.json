@@ -67,7 +67,7 @@
       "frames_per_direction": 16
     }
   ],
-  "runtime_visual_validation": "v0.5.3 audio CI passed; desktop CI failed on game_audio.rs range token; fixed in v0.5.4, new build pending.",
+  "runtime_visual_validation": "Baseline v0.5.4 Android CI 49092859831 passed; device visual review pending. Offline retarget candidates not integrated.",
   "audio": {
     "status": "v0.5.3 adds 20 distinct synthesized combat cues; generation, build and actual-device listening checks pending.",
     "generator": "tools/prepare_audio_assets.py",
@@ -149,5 +149,23 @@
     "source": "Original authored pixel shapes generated reproducibly; archived main weapon art preserved.",
     "coverage": "Mio scooter, mini banana helper, drone, oil drop/pool, two helper shots and seven themed impacts; 3 original primary projectile textures retained.",
     "verification": "Build-time shape checks and exact byte comparison in both ARM libraries; new CI and visual/device review pending."
+  },
+  "avatar_motion_qa": {
+    "status": "candidate only; visual gate pending",
+    "baseline_artifact": 16667520934,
+    "report": "AVATAR_MOTION_QA.md",
+    "candidate_generator": "tools/avatar_rework_candidate.py",
+    "qa": "tools/avatar_rework_qa.py",
+    "target_frames_per_direction": 15,
+    "directions": 8,
+    "frame_size": [
+      128,
+      128
+    ],
+    "anchor_px": [
+      64,
+      120
+    ],
+    "runtime_changed": false
   }
 }

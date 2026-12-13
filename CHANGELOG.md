@@ -87,3 +87,6 @@ Old v0.1.0 CI passed ten tests and desktop build; this does NOT validate v0.3.0.
 Android first attempt failed due to missing android-29/android.jar; fixed toolchain branch was still running
 when this branch was prepared. No APK or real-world 60 FPS claim until verified.
 
+
+## Asset division / avatar-motion-qa-01
+Baseline CI 49092859831 passed. Actual atlas audit found 15 unique of 16 slots in all 24 draft directions. Offline 15-frame retarget candidate and GIF tooling added; 360 unique target cells, Y119 lower bounds. Visual polish pending; no runtime or golden asset change. See AVATAR_MOTION_QA.md.

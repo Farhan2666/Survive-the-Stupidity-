@@ -3,3 +3,6 @@
 2. Review v0.5.4 all-five walk artifact and actual APK; preserve original walk assets and avoid redundant regeneration.
 3. Add character-specific directional cast/ultimate cycles and companion animations per COMBAT_ASSETS.md using existing combat events.
 4. Balance and device FPS/touch QA before main.
+
+## Asset division parallel checkpoint
+See AVATAR_MOTION_QA.md for offline candidate reproduction and visual approval gate. Polish collar/garment and rear poses before atlas integration; keep Gemoy/Lurus unchanged. Then match renderer counts and test actual Android movement.
