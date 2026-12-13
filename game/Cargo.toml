@@ -2,6 +2,7 @@
 name = "survive-the-stupidity"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.95"
 description = "Survive the Stupidity - native Rust gameplay foundation"
 
 [features]
@@ -20,7 +21,7 @@ required-features = ["client"]
 package_name = "com.sts.survivethestupidity"
 label = "Survive the Stupidity"
 build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
-android_version = 29
+android_version = 35
 target_sdk_version = 29
 min_sdk_version = 23
 version_code = 1

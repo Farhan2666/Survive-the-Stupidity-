@@ -33,8 +33,8 @@ jobs:
           persist-credentials: false
       - name: Install build tools
         run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
           sudo apt-get update
           sudo apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev
           rustc --version
@@ -58,7 +58,7 @@ jobs:
     name: Build and verify native Android APK
     needs: gameplay
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,22 +67,40 @@ jobs:
         with:
           name: STS-Cargo-lock
           path: game
-      - name: Build native ARM binaries with Macroquad
-        run: |
-          set -euo pipefail
-          docker pull notfl3/cargo-apk
-          docker image inspect notfl3/cargo-apk --format '{{json .RepoDigests}}'
-          docker run --rm -v "$GITHUB_WORKSPACE/game:/root/src" -w /root/src notfl3/cargo-apk \
-            bash -lc 'rustc --version && cargo --version && cargo quad-apk build --release --bin sts --locked --nosign'
-          sudo chown -R "$(id -u):$(id -g)" game/target
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358'
           log-accepted-android-sdk-licenses: 'false'
+      - name: Install matching Rust and Android toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$sdk/ndk/28.2.13676358"
+          test -f "$sdk/platforms/android-35/android.jar"
+          test -x "$sdk/build-tools/35.0.0/aapt2"
+          test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\nNDK_HOME=%s\n' "$sdk" "$sdk" "$ndk" >> "$GITHUB_ENV"
+      - name: Install pinned Android packager
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libssl-dev libcurl4-openssl-dev cmake zip
+          cargo install --locked --git https://github.com/hoklims/cargo-quad-apk --rev bdb61325ce1aecf09ed8969690f53c86c846c118 cargo-quad-apk
+      - name: Build native ARM binaries with Macroquad
+        working-directory: game
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
+          cargo quad-apk build --release --bin sts --locked --nosign
+          test -s target/android-artifacts/release/apk/sts.apk
       - name: Align, sign and verify APK
         env:
           STS_KEYSTORE_B64: ${{ secrets.STS_KEYSTORE_B64 }}
@@ -94,13 +112,12 @@ jobs:
           tools="$ANDROID_HOME/build-tools/35.0.0"
           test -x "$tools/apksigner"
           test -x "$tools/zipalign"
-          shopt -s nullglob
-          apks=(game/target/android-artifacts/release/apk/*.apk)
-          test "${#apks[@]}" -eq 1
+          unsigned=game/target/android-artifacts/release/apk/sts.apk
+          test -s "$unsigned"
           mkdir -p dist
           aligned="$RUNNER_TEMP/sts-aligned.apk"
           apk=dist/Survive-the-Stupidity-v0.1.0-Android-Alpha.apk
-          "$tools/zipalign" -f 4 "${apks[0]}" "$aligned"
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
           umask 077
           key="$RUNNER_TEMP/sts-test-signing.jks"
           trap 'rm -f "$key"' EXIT
@@ -119,7 +136,7 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$STS_KEY_ALIAS" \
             --ks-pass env:STS_STORE_PASSWORD --key-pass env:STS_KEY_PASSWORD --out "$apk" "$aligned"
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee dist/signature.txt
-          "$tools/zipalign" -c 4 "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" | tee dist/badging.txt
           grep -F "package: name='com.sts.survivethestupidity'" dist/badging.txt
           grep -F "sdkVersion:'23'" dist/badging.txt
