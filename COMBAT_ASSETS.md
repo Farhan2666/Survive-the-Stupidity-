@@ -11,3 +11,6 @@
 | Petir Rakyat | chain | lightning 16, sparks 12 |
 | Drone Pengawas | summon | hover 16, shots 16 |
 Each character requires a distinct 16-frame cast in eight directions, consistent avatar proportions and fixed feet pivot. RGBA transparent sheets, uniform cells, nearest sampling, no captions, independent launch/contact events. Separate launch/impact WAV cues for every weapon. Current renderer uses verified old textures only, including stand-ins for bike/drone; not final frame art. New audio not yet integrated.
+
+## v0.5.1 combat pixel atlas integration
+New dedicated authored pixel sheets: Mio scooter, Mini Pisang companion and its shot, surveillance drone and its shot, oil droplet and 24-frame puddle, seven themed 16-frame hit sheets (palm soil, paper fragments, banana peel, mini, oil, bike, drone). Original palm, paper and boomerang travel art retained. No final cast or eight-direction helper art claim; remaining required art and per-weapon sound cues are open. Verify via build and device QA.

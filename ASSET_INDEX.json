@@ -125,5 +125,15 @@
       "animation": "Enemy sprite bob and VFX playback; not hand-drawn enemy walk cycles"
     },
     "remaining_players": "Original static avatars shown for three incomplete directional sheets; no fake directions"
+  },
+  "combat_atlases": {
+    "generator": "game/tools/prepare_combat_assets.py",
+    "renderer": "game/src/combat_art.rs",
+    "cells": "48x48 RGBA; eight columns; centered",
+    "sheets": 14,
+    "frames": 232,
+    "source": "Original authored pixel shapes generated reproducibly; archived main weapon art preserved.",
+    "coverage": "Mio scooter, mini banana helper, drone, oil drop/pool, two helper shots and seven themed impacts; 3 original primary projectile textures retained.",
+    "verification": "Build-time shape checks and exact byte comparison in both ARM libraries; new CI and visual/device review pending."
   }
 }

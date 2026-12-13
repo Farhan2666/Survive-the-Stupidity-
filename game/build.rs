@@ -6,6 +6,7 @@ fn main() {
     for path in [
         "../tools/prepare_character_assets.py",
         "../tools/prepare_audio_assets.py",
+        "tools/prepare_combat_assets.py",
         "../assets/archives/STS_Asset_Batch_04.zip",
         "../assets/archives/STS_Asset_Batch_05.zip",
         "../assets/archives/STS_Asset_Batch_06.zip",
@@ -34,4 +35,7 @@ fn main() {
     let status=Command::new(&python).arg(root.join("../tools/prepare_audio_assets.py"))
         .arg("--output").arg(&out).status().expect("Audio asset generation failed to start");
     assert!(status.success(),"Original STS audio generation failed");
+    let status=Command::new(&python).arg(root.join("tools/prepare_combat_assets.py"))
+        .arg("--output").arg(&out).status().expect("Combat atlas generation failed to start");
+    assert!(status.success(),"Combat atlas generation or validation failed");
 }

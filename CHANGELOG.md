@@ -1,3 +1,8 @@
+## v0.5.1-alpha / combat-art-02
+- Confirmed v0.5.0 gameplay/desktop/Android CI 49083364338 passed.
+- Added fourteen deterministic RGBA pixel atlases for missing objects and distinct character-specific impacts; integrated using nearest sampling and fixed-step ages. Existing original palm, paper and banana projectiles preserved.
+- Added generated payload checks for both Android architectures and corrected outdated APK version naming. CI and actual device visual/audio QA pending.
+
 ## v0.5.0-alpha / combat-objects-01
 - Themed projectile, persistent area, summon, orbit and chain mechanics. Four shared evolutions. Interim old art, new tests pending CI.
 
