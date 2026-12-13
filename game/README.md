@@ -40,3 +40,7 @@ Save stores the layout in the Android app-private files directory or desktop per
 - Idle uses the first frame in the last facing direction; a dedicated idle animation is still pending. Remaining three characters retain explicit diagnostic gameplay sprites until full directional assets exist.
 - Build verifies archive SHA-256, PNG dimensions and every directional frame rectangle; embeds the unchanged PNGs at compile time. No runtime archive extraction or network is required.
 - APK verification checks the seven original PNGs in each ARM library. New CI/device QA pending.
+
+
+### Absurdia Archive and boss tiers (v0.4.2)
+From character selection tap TALENTS (or F3); earned Meme Points purchase capped starting bonuses. Achievements reflect completed runs. Existing profile.v1 storage is migrated by its version header, and all existing characters remain available. Bosses rotate fixed-target marks, centered shockwaves and fixed-direction beams; move out of the red telegraphs or dash. Final boss becomes faster below half HP.

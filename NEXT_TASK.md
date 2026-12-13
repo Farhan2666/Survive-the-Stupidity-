@@ -1,5 +1,5 @@
 # Next task
-1. Verify exact v0.4.1-alpha orientation-mastery-01 CI jobs; inspect only failing steps. Confirm ARM APK asset/signature verification. Test actual phone camera movement (up/down/right/left), eight directions, edge framing, multitouch, BGM/SFX and FPS. Main unchanged until required QA.
-2. Finish genuine eight-direction walk sheets for Mas Pisang, Bang Migas and Si Traktor; Gemoy needs one more frame per direction. Add genuine enemy/boss walk and attack frames, stage tilesets and landmarks; no invented asset claims.
-3. Extend saved Mastery/Meme Points with unlock/shop and achievements; expand actual boss patterns and evolution recipes. Keep the 20-minute auto-survival loop.
-4. Continue game-style mobile HUD and upgrade card polish; balance combat after device QA.
+1. Verify exact v0.4.2 CI, ARM APK and signature; test phone orientation, touch, audio, archive purchases across restart, boss attacks and FPS. Main unchanged until required QA.
+2. Finish genuine eight-direction walk sheets for Mas Pisang, Bang Migas and Si Traktor; Gemoy needs one more frame per direction. Add genuine enemy/boss walk/attack frames, tilesets and landmarks; never fabricate asset completion.
+3. Expand weapon projectiles and evolution recipes, add more actual boss visuals and balance. Extend unlockable character roster/outfits without taking existing five characters away.
+4. Polish game-style mobile HUD and upgrade cards; add modes after core device QA.

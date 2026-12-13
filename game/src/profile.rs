@@ -19,11 +19,54 @@ pub struct Profile {
     pub total_kills: u32,
     pub meme_points: u32,
     records: [Record; 5],
+    talents: [u32; 3],
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reward { pub points: u32, pub xp: u32, pub mastery: u32 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Talent { Vitality, Power, Charge }
+impl Talent {
+    pub const ALL: [Self; 3] = [Self::Vitality, Self::Power, Self::Charge];
+    pub const MAX: u32 = 5;
+    fn index(self) -> usize { match self { Self::Vitality=>0, Self::Power=>1, Self::Charge=>2 } }
+    pub fn label(self) -> &'static str { match self { Self::Vitality=>"Iron Resolve", Self::Power=>"Meme Power", Self::Charge=>"Quick Charge" } }
+    pub fn description(self) -> &'static str { match self { Self::Vitality=>"+8 starting HP / rank", Self::Power=>"+2 weapon damage / rank", Self::Charge=>"+10% starting ultimate / rank" } }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purchase { Bought, Maxed, Insufficient }
+pub const ACHIEVEMENTS: [(&str, &str); 6] = [
+    ("First Steps", "Complete a run"), ("Still Standing", "Survive 5 minutes"),
+    ("Meme Hunter", "500 total kills"), ("Absurdia Saved", "Win a run"),
+    ("Veteran", "Reach mastery 3"), ("Full Roster", "Play all 5 characters"),
+];
+
 impl Profile {
+    pub fn rank(&self, talent: Talent) -> u32 { self.talents[talent.index()] }
+    pub fn price(&self, talent: Talent) -> Option<u32> {
+        let rank=self.rank(talent);
+        (rank<Talent::MAX).then_some(20+15*rank)
+    }
+    pub fn buy(&mut self, talent: Talent) -> Purchase {
+        let Some(price)=self.price(talent) else { return Purchase::Maxed; };
+        if self.meme_points<price {return Purchase::Insufficient;}
+        self.meme_points-=price;
+        self.talents[talent.index()]+=1;
+        Purchase::Bought
+    }
+    /// Apply to a newly created run. No changes to in-run upgrade ranks.
+    pub fn apply_starting_talents(&self, game: &mut Game) {
+        let p=&mut game.player;
+        p.max_hp=p.character.spec().hp+8.*self.rank(Talent::Vitality) as f32;
+        p.hp=p.max_hp;
+        p.build.bonus_damage=2.*self.rank(Talent::Power) as f32;
+        p.ultimate_charge=10.*self.rank(Talent::Charge) as f32;
+    }
+    pub fn achievements(&self) -> [bool; 6] {
+        [self.runs>0, self.records.iter().any(|r|r.best_seconds>=300),
+         self.total_kills>=500, self.wins>0, self.records.iter().any(|r|r.mastery()>=3),
+         self.records.iter().all(|r|r.runs>0)]
+    }
     fn index(c: Character) -> usize {
         CHARACTERS.iter().position(|&item| item == c).expect("catalogue character")
     }
@@ -50,22 +93,29 @@ impl Profile {
     }
     pub fn encode(&self) -> String {
         use std::fmt::Write as _;
-        let mut s = format!("STS_PROFILE_V1 {} {} {} {}\n", self.runs, self.wins,
+        let mut s = format!("STS_PROFILE_V2 {} {} {} {}\n", self.runs, self.wins,
             self.total_kills, self.meme_points);
         for r in &self.records {
             let _ = writeln!(s, "{} {} {} {}", r.runs, r.best_seconds, r.best_kills, r.mastery_xp);
         }
+        let _=writeln!(s, "{} {} {}", self.talents[0], self.talents[1], self.talents[2]);
         s
     }
     pub fn decode(s: &str) -> Option<Self> {
         if s.len() > 2048 { return None; }
         let mut p = s.split_whitespace();
-        if p.next()? != "STS_PROFILE_V1" { return None; }
+        let v2=match p.next()? { "STS_PROFILE_V1"=>false, "STS_PROFILE_V2"=>true, _=>return None };
         let mut n = || p.next()?.parse::<u32>().ok();
         let mut profile = Self { runs: n()?, wins: n()?, total_kills: n()?,
             meme_points: n()?, ..Default::default() };
         for r in &mut profile.records {
             *r = Record { runs: n()?, best_seconds: n()?, best_kills: n()?, mastery_xp: n()? };
+        }
+        if v2 {
+            for rank in &mut profile.talents {
+                *rank=n()?;
+                if *rank>Talent::MAX {return None;}
+            }
         }
         if p.next().is_some() || profile.wins > profile.runs ||
             profile.records.iter().fold(0u32, |sum, r| sum.saturating_add(r.runs)) != profile.runs {
@@ -121,6 +171,42 @@ mod tests {
         assert!(Profile::decode("STS_PROFILE_V2 0 0 0 0").is_none());
         assert!(Profile::decode("STS_PROFILE_V1 0 1 0 0 0 0 0 0").is_none());
         assert!(Profile::decode(&(Profile::default().encode()+"trailing")).is_none());
+    }
+    #[test]
+    fn v1_save_migrates_and_v2_rejects_out_of_range_talents() {
+        let old="STS_PROFILE_V1 1 0 42 75\n1 300 42 100\n0 0 0 0\n0 0 0 0\n0 0 0 0\n0 0 0 0\n";
+        let p=Profile::decode(old).unwrap();
+        assert_eq!(p.meme_points,75);assert_eq!(p.rank(Talent::Vitality),0);
+        assert_eq!(p.record(Character::PakGemoy).mastery(),2);
+        assert_eq!(Profile::decode(&p.encode()),Some(p.clone()));
+        let bad=p.encode().trim_end_matches("0 0 0\n").to_owned()+"6 0 0\n";
+        assert!(Profile::decode(&bad).is_none());
+    }
+    #[test]
+    fn talent_purchase_is_capped_and_applies_to_new_run() {
+        let mut p=Profile::default();
+        assert_eq!(p.buy(Talent::Power),Purchase::Insufficient);
+        p.meme_points=500;
+        for _ in 0..5 {assert_eq!(p.buy(Talent::Power),Purchase::Bought);}
+        assert_eq!(p.meme_points,250);
+        assert_eq!(p.buy(Talent::Power),Purchase::Maxed);
+        assert_eq!(p.buy(Talent::Vitality),Purchase::Bought);
+        assert_eq!(p.buy(Talent::Charge),Purchase::Bought);
+        let mut g=Game::new(1,Character::PakGemoy);
+        p.apply_starting_talents(&mut g);
+        assert_eq!(g.player.hp,123.);assert_eq!(g.player.max_hp,123.);
+        assert_eq!(g.player.build.bonus_damage,10.);assert_eq!(g.player.ultimate_charge,10.);
+        assert_eq!(g.player.build.weapon,1);
+        assert_eq!(Profile::decode(&p.encode()),Some(p));
+    }
+    #[test]
+    fn achievements_follow_completed_run_records() {
+        let mut p=Profile::default();
+        assert_eq!(p.achievements(),[false;6]);
+        let mut g=Game::new(1,Character::PakGemoy);
+        g.phase=Phase::Victory;g.kills=500;g.ticks=1200*crate::TICKS_PER_SECOND;
+        p.finish(&g);p.finish(&g);
+        assert_eq!(p.achievements(),[true,true,true,true,true,false]);
     }
     #[test]
     fn durable_profile_round_trip() {

@@ -10,9 +10,9 @@ use game_audio::GameAudio;
 use character_art::CharacterArt;
 use control_editor::{Controls,Editor,Exit};
 use survive_the_stupidity::control_layout::Layout;
-use survive_the_stupidity::profile::{Profile,Reward};
+use survive_the_stupidity::profile::{Profile,Reward,Talent,Purchase,ACHIEVEMENTS};
 use survive_the_stupidity::view_camera::world_view;
-use survive_the_stupidity::{Game,Input,V,Character,Style,Kind,Phase,CHARACTERS,STEP,RUN_SECONDS,ENEMY_CAP,DASH_CD};
+use survive_the_stupidity::{Game,Input,V,Character,Style,Kind,Phase,CHARACTERS,STEP,RUN_SECONDS,ENEMY_CAP,DASH_CD,BossAttack};
 fn config()->Conf{Conf{window_title:"Survive the Stupidity | Roguelite Core".to_owned(),window_width:1280,window_height:720,high_dpi:false,..Default::default()}}
 fn color(c:Character)->Color{match c{Character::PakGemoy=>SKYBLUE,Character::PakLurus=>GREEN,Character::MasPisang=>GOLD,Character::BangMigas=>PURPLE,Character::SiTraktor=>ORANGE}}
 fn center(s:&str,r:Rect,size:f32,col:Color){let size=size.max(9.);let m=measure_text(s,None,size as u16,1.);draw_text(s,r.x+(r.w-m.width)*0.5,r.y+(r.h+m.height)*0.5,size,col);}
@@ -30,7 +30,9 @@ fn draw_select(art:&CharacterArt,world:&WorldArt,profile:&Profile){
     let w=screen_width();let h=screen_height();let fs=(h*0.040).clamp(12.,29.);
     clear_background(Color::from_rgba(15,20,32,255));
     center("SURVIVE THE STUPIDITY",Rect::new(0.,h*0.045,w,h*0.13),fs*1.65,GOLD);
-    center("Republic Absurdia | 20-minute survival",Rect::new(0.,h*0.17,w,h*0.08),fs,LIGHTGRAY);
+    center("Republic Absurdia | 20-minute survival",Rect::new(0.,h*0.235,w,h*0.045),fs*0.78,LIGHTGRAY);
+    panel(archive_entry(),GOLD);
+    center("TALENTS / F3",archive_entry(),fs*0.65,GOLD);
     for (i,r) in character_rects().iter().enumerate(){
         let c=CHARACTERS[i];let s=c.spec();panel(*r,color(c));
         let cx=r.x+r.w/2.;art.portrait(c,vec2(cx,r.y+r.h*0.23),(r.h*0.40).min(r.w*0.78));
@@ -41,6 +43,43 @@ fn draw_select(art:&CharacterArt,world:&WorldArt,profile:&Profile){
     }
     center("Move to survive. Weapons attack automatically. Dash and ultimate are manual.",Rect::new(0.,h*0.81,w,h*0.08),fs*0.83,LIGHTGRAY);
     center(&format!("Meme Points {}  |  Wins {} / {}  |  Total kills {}",profile.meme_points,profile.wins,profile.runs,profile.total_kills),Rect::new(0.,h*0.90,w,h*0.06),fs*0.75,GOLD);
+}
+fn archive_entry()->Rect{Rect::new(screen_width()*0.76,screen_height()*0.155,screen_width()*0.19,screen_height()*0.07)}
+fn archive_back()->Rect{Rect::new(screen_width()*0.04,screen_height()*0.04,screen_width()*0.17,screen_height()*0.09)}
+fn talent_cards()->[Rect;3]{
+    let w=screen_width();let h=screen_height();
+    std::array::from_fn(|i|Rect::new(w*(0.05+i as f32*0.305),h*0.23,w*0.29,h*0.30))
+}
+fn draw_archive(profile:&Profile,world:&WorldArt,notice:&str){
+    let w=screen_width();let h=screen_height();let fs=(h*0.038).clamp(12.,30.);
+    clear_background(Color::from_rgba(12,19,29,255));
+    panel(archive_back(),SKYBLUE);center("BACK / ESC",archive_back(),fs*0.70,WHITE);
+    center("ABSURDIA ARCHIVE",Rect::new(w*0.23,h*0.025,w*0.54,h*0.09),fs*1.35,GOLD);
+    center(&format!("Meme Points: {}",profile.meme_points),Rect::new(w*0.23,h*0.12,w*0.54,h*0.08),fs,GOLD);
+    for (i,r) in talent_cards().iter().enumerate(){
+        let t=Talent::ALL[i];let rank=profile.rank(t);
+        let accent=if rank==Talent::MAX{GREEN}else{GOLD};panel(*r,accent);
+        world.icon(i+1,vec2(r.x+r.w*0.12,r.y+r.h*0.22),r.h*0.23);
+        center(t.label(),Rect::new(r.x+r.w*0.19,r.y,r.w*0.77,r.h*0.30),fs.min(r.w*0.078),WHITE);
+        center(t.description(),Rect::new(r.x,r.y+r.h*0.30,r.w,r.h*0.19),fs*0.62,LIGHTGRAY);
+        for j in 0..Talent::MAX {
+            let x=r.x+r.w*(0.10+j as f32*0.16);
+            draw_rectangle(x,r.y+r.h*0.53,r.w*0.13,r.h*0.07,if j<rank{accent}else{DARKGRAY});
+        }
+        let label=profile.price(t).map(|p|format!("BUY | {} MP",p)).unwrap_or_else(||"MAX RANK".into());
+        let buy=Rect::new(r.x+r.w*0.1,r.y+r.h*0.68,r.w*0.8,r.h*0.22);
+        panel(buy,if profile.price(t).is_some_and(|cost|cost<=profile.meme_points){GOLD}else{GRAY});
+        center(&label,buy,fs*0.78,WHITE);
+    }
+    let earned=profile.achievements();
+    center(&format!("ACHIEVEMENTS  {}/6",earned.iter().filter(|&&v|v).count()),Rect::new(0.,h*0.55,w,h*0.07),fs,GOLD);
+    for (i,(name,desc)) in ACHIEVEMENTS.iter().enumerate(){
+        let r=Rect::new(w*(0.05+(i%3) as f32*0.305),h*(0.63+(i/3) as f32*0.12),w*0.29,h*0.105);
+        panel(r,if earned[i]{GREEN}else{GRAY});
+        center(&format!("{}  {}",if earned[i]{"DONE"}else{"LOCKED"},name),Rect::new(r.x,r.y,r.w,r.h*0.55),fs*0.67,if earned[i]{GREEN}else{WHITE});
+        center(desc,Rect::new(r.x,r.y+r.h*0.52,r.w,r.h*0.40),fs*0.54,LIGHTGRAY);
+    }
+    center(notice,Rect::new(0.,h*0.89,w,h*0.085),fs*0.72,WHITE);
 }
 fn held(a:KeyCode,b:KeyCode)->bool{is_key_down(a)||is_key_down(b)}
 fn active(t:&Touch)->bool{matches!(t.phase,TouchPhase::Started|TouchPhase::Moved|TouchPhase::Stationary)}
@@ -88,9 +127,20 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
     for gem in &g.gems{world.pickup(vec2(gem.pos.x,gem.pos.y),gem.value,time,view);}
     for e in &g.enemies{
         if e.windup>0.{
-            let a=vec2(e.aim.x,e.aim.y);
-            draw_circle(a.x,a.y,e.kind.attack_radius(),Color::from_rgba(235,67,55,45));
-            draw_circle_lines(a.x,a.y,e.kind.attack_radius(),3.,RED);
+            let a=vec2(e.aim.x,e.aim.y);let r=e.hazard_radius();
+            let tint=Color::from_rgba(235,67,55,75);
+            if e.attack==BossAttack::Lane{
+                let o=vec2(e.attack_origin.x,e.attack_origin.y);let d=(a-o).normalize_or_zero();
+                let n=vec2(-d.y,d.x)*r;
+                draw_line(o.x,o.y,a.x,a.y,r*2.,tint);
+                draw_circle(o.x,o.y,r,tint);draw_circle(a.x,a.y,r,tint);
+                draw_line(o.x+n.x,o.y+n.y,a.x+n.x,a.y+n.y,2.,RED);
+                draw_line(o.x-n.x,o.y-n.y,a.x-n.x,a.y-n.y,2.,RED);
+                draw_circle_lines(a.x,a.y,r,2.,RED);
+            }else{
+                draw_circle(a.x,a.y,r,tint);
+                draw_circle_lines(a.x,a.y,r,3.,if e.attack==BossAttack::Nova{ORANGE}else{RED});
+            }
         }
     }
     // Draw actors by their feet, so a lower character can occlude one behind it.
@@ -124,6 +174,12 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
     let remaining=RUN_SECONDS.saturating_sub(g.seconds());let timer=format!("{:02}:{:02} | Kills {}",remaining/60,remaining%60,g.kills);
     center(&timer,Rect::new(w*0.33,pad,w*0.34,fs*1.1),fs*1.15,WHITE);
     if remaining==0&&!g.final_defeated{world.icon(0,vec2(w*0.28,pad+fs*1.8),fs);center("DEFEAT FINAL BOSS",Rect::new(w*0.30,pad+fs*1.3,w*0.4,fs),fs,GOLD);}
+    if let Some(boss)=g.enemies.iter().filter(|e|e.kind.boss()).max_by_key(|e|u8::from(e.kind==Kind::FinalBoss)){
+        let r=Rect::new(w*0.32,h*0.235,w*0.36,fs*0.34);
+        bar(r,boss.hp/boss.max_hp,RED);
+        let label=if boss.windup>0.{boss.attack.name()}else{boss.boss_name()};
+        center(label,Rect::new(r.x,r.y+fs*0.38,r.w,fs*0.82),fs*0.72,GOLD);
+    }
     let mx=w-bw-pad;
     draw_text("STUPIDITY METER",mx,pad+fs,fs*0.76,GOLD);
     bar(Rect::new(mx,pad+fs*1.25,bw,fs*0.35),g.stupidity/100.,ORANGE);
@@ -212,7 +268,31 @@ async fn main(){
     };
     let mut reward:Option<Reward>=None;let mut profile_saved=false;
     let mut editor:Option<Editor>=None;
+    let mut archive=false;
+    let mut archive_notice="Spend earned points on permanent starting bonuses.";
     loop{
+        if archive{
+            audio.music(false);
+            let click=tap();
+            if is_key_pressed(KeyCode::Escape)||is_key_pressed(KeyCode::F3)||click.is_some_and(|p|archive_back().contains(p)){
+                archive=false;audio.select();next_frame().await;continue;
+            }
+            let pick=numbered_choice().filter(|&i|i<3).or_else(||click.and_then(|p|talent_cards().iter().position(|r|{
+                let buy=Rect::new(r.x+r.w*0.1,r.y+r.h*0.68,r.w*0.8,r.h*0.22);buy.contains(p)
+            })));
+            if let Some(i)=pick{
+                archive_notice=match profile.buy(Talent::ALL[i]){
+                    Purchase::Bought=>{
+                        audio.select();
+                        if profile_path.as_deref().is_some_and(|p|profile.save_to(p).is_ok()){"Talent upgraded and saved."}else{"Talent upgraded for this session only."}
+                    }
+                    Purchase::Maxed=>"Talent already maxed.",
+                    Purchase::Insufficient=>"Not enough Meme Points. Complete more runs.",
+                };
+            }
+            draw_archive(&profile,&world,archive_notice);
+            next_frame().await;continue;
+        }
         if let Some(e)=editor.as_mut(){
             audio.music(false);
             if let Some(exit)=e.frame(){
@@ -239,9 +319,15 @@ async fn main(){
         }
         if run.is_none(){
             draw_select(&art,&world,&profile);control_editor::draw_entry();audio.draw();
+            if is_key_pressed(KeyCode::F3)||click.is_some_and(|p|archive_entry().contains(p)){
+                archive=true;archive_notice="Spend earned points on permanent starting bonuses.";audio.select();
+                next_frame().await;continue;
+            }
             let pick=number.or_else(||click.and_then(|p|character_rects().iter().position(|r|r.contains(p))));
             if let Some(i)=pick.filter(|i|*i<CHARACTERS.len()){
-                audio.select();seed=seed.wrapping_add(1);run=Some(Game::new(seed,CHARACTERS[i]));reward=None;profile_saved=false;
+                audio.select();seed=seed.wrapping_add(1);
+                let mut next=Game::new(seed,CHARACTERS[i]);profile.apply_starting_talents(&mut next);
+                run=Some(next);reward=None;profile_saved=false;
                 accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
             }
         }else{

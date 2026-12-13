@@ -1,3 +1,9 @@
+## v0.4.2-alpha / archive-boss-01 — 2026-12-13
+- Confirmed v0.4.1 CI and signed Android artifact.
+- Added three permanent talent tracks, six achievements, V1-to-V2 profile migration and touch archive UI.
+- Added boss tiers, three distinct fixed-target hazard patterns, enrage and global boss health bar.
+- Added six regression tests. New CI/device QA pending; original art and sound preserved.
+
 ## v0.4.1-alpha / orientation-mastery-01 — 2026-12-13
 - Fixed previous failed core compile (duplicate Cues derives; restored Game Clone/Debug).
 - Corrected Macroquad world camera Y orientation, edge clamping and dash facing; added camera/dash regression tests.

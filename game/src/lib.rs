@@ -108,12 +108,49 @@ impl Kind{
     pub fn boss(self)->bool{matches!(self,Self::Boss|Self::FinalBoss)}
     pub fn attack_radius(self)->f32{if self==Self::FinalBoss{160.}else{112.}}
 }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum BossAttack { Target, Nova, Lane }
+impl BossAttack {
+    pub fn name(self)->&'static str {match self{Self::Target=>"Meteor Mark",Self::Nova=>"Meme Shockwave",Self::Lane=>"Absurdity Beam"}}
+}
 #[derive(Clone,Debug)]
-pub struct Enemy{pub pos:V,pub kind:Kind,pub hp:f32,pub max_hp:f32,pub windup:f32,pub aim:V,attack_cd:f32}
+pub struct Enemy{pub pos:V,pub kind:Kind,pub hp:f32,pub max_hp:f32,pub windup:f32,pub aim:V,
+    pub attack:BossAttack,pub attack_origin:V, tier:u8, attack_turn:u8,attack_cd:f32}
 impl Enemy{
     fn new(pos:V,kind:Kind,seconds:u32)->Self{
         let hp=kind.hp()*(1.+seconds as f32/700.);
-        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack_cd:2.}
+        let tier=if kind==Kind::FinalBoss{4}else{(seconds/300).clamp(1,3) as u8};
+        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack:BossAttack::Target,attack_origin:pos,tier,attack_turn:0,attack_cd:2.}
+    }
+    pub fn boss_name(&self)->&'static str {match self.tier{1=>"Meme Enforcer",2=>"Absurdia Warden",3=>"Chaos Minister",_=>"The Ultimate Stupidity"}}
+    pub fn hazard_radius(&self)->f32{
+        match self.attack{BossAttack::Target=>self.kind.attack_radius(),BossAttack::Nova=>if self.kind==Kind::FinalBoss{205.}else{145.},BossAttack::Lane=>if self.kind==Kind::FinalBoss{48.}else{34.}}
+    }
+    pub fn hazard_hits(&self,pos:V)->bool{
+        let nearest=if self.attack==BossAttack::Lane {
+            let d=self.aim-self.attack_origin;
+            let t=((pos-self.attack_origin).dot(d)/d.length_sq().max(0.001)).clamp(0.,1.);
+            self.attack_origin+d*t
+        }else{self.aim};
+        (pos-nearest).length_sq()<=(self.hazard_radius()+15.).powi(2)
+    }
+    fn prepare_attack(&mut self,pos:V){
+        self.attack=match self.tier {
+            1=>BossAttack::Target,
+            2=>[BossAttack::Nova,BossAttack::Target][self.attack_turn as usize%2],
+            3=>[BossAttack::Lane,BossAttack::Target,BossAttack::Nova][self.attack_turn as usize%3],
+            _=>[BossAttack::Target,BossAttack::Lane,BossAttack::Nova][self.attack_turn as usize%3],
+        };
+        self.attack_turn=(self.attack_turn+1)%6;
+        self.attack_origin=self.pos;
+        let dir=(pos-self.pos).unit();
+        self.aim=match self.attack{
+            BossAttack::Target=>pos,
+            BossAttack::Nova=>self.pos,
+            BossAttack::Lane=>self.pos+if dir.len()>0.{dir*360.}else{V::new(360.,0.)},
+        };
+        self.windup=match self.attack{BossAttack::Target=>0.95,BossAttack::Nova=>1.05,BossAttack::Lane=>0.85};
+        self.attack_cd=if self.kind==Kind::FinalBoss{if self.hp<=self.max_hp*0.5{1.25}else{1.7}}else{2.6};
     }
 }
 #[derive(Clone,Debug)]
@@ -323,12 +360,12 @@ impl Game{
             if e.kind.boss(){
                 if e.windup>0.{
                     e.windup=(e.windup-STEP).max(0.);
-                    if e.windup==0.&& (pos-e.aim).len()<=e.kind.attack_radius()+15.{hurt=f32::max(hurt,e.kind.damage());}
+                    if e.windup==0.&&e.hazard_hits(pos){hurt=f32::max(hurt,e.kind.damage());}
                     continue;
                 }
                 e.attack_cd=(e.attack_cd-STEP).max(0.);
                 if e.attack_cd<=0.&&(pos-e.pos).len()<260.{
-                    e.aim=pos;e.windup=if e.kind==Kind::FinalBoss{0.72}else{0.95};e.attack_cd=if e.kind==Kind::FinalBoss{1.7}else{2.8};continue;
+                    e.prepare_attack(pos);continue;
                 }
             }
             let d=pos-e.pos;let dist=d.len();let reach=e.kind.radius()+15.;

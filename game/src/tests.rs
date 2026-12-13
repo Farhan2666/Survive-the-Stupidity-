@@ -107,3 +107,44 @@ fn dash_sprite_facing_follows_actual_dash_movement(){
     assert_eq!(g.player.facing,Direction::E);
     assert!(g.player.pos.x>p.x && (g.player.pos.y-p.y).abs()<0.001);
 }
+
+#[test]
+fn boss_tiers_rotate_distinct_fixed_hazards(){
+    let p=V::new(1000.,900.);
+    let mut warden=Enemy::new(p,Kind::Boss,600);
+    warden.prepare_attack(p+V::new(100.,0.));
+    assert_eq!(warden.attack,BossAttack::Nova);
+    assert_eq!(warden.aim,p);assert!(warden.hazard_hits(p));assert!(!warden.hazard_hits(p+V::new(250.,0.)));
+    warden.prepare_attack(p+V::new(100.,0.));
+    assert_eq!(warden.attack,BossAttack::Target);
+    assert_eq!(warden.aim,p+V::new(100.,0.));
+    let mut minister=Enemy::new(p,Kind::Boss,900);
+    minister.prepare_attack(p+V::new(100.,0.));
+    assert_eq!(minister.attack,BossAttack::Lane);
+    assert!(minister.hazard_hits(p+V::new(250.,0.)));
+    assert!(!minister.hazard_hits(p+V::new(250.,120.)));
+    assert!(!minister.hazard_hits(p+V::new(450.,0.)));
+}
+#[test]
+fn telegraphed_lane_does_not_track_moving_player(){
+    let mut g=game();
+    g.player.attack_cd=5.;g.spawn_cd=5.;
+    let p=g.player.pos;
+    let mut e=Enemy::new(p-V::new(120.,0.),Kind::Boss,900);
+    e.attack_cd=0.;g.enemies.push(e);
+    g.tick(Input::default());
+    let aim=g.enemies[0].aim;
+    assert_eq!(g.enemies[0].attack,BossAttack::Lane);
+    g.player.pos=p+V::new(0.,150.);
+    g.enemies[0].windup=STEP*0.5;
+    let hp=g.player.hp;g.tick(Input::default());
+    assert_eq!(g.enemies[0].aim,aim);assert_eq!(g.player.hp,hp);
+}
+#[test]
+fn final_boss_has_enraged_attack_cooldown(){
+    let p=V::new(1000.,900.);
+    let mut e=Enemy::new(p,Kind::FinalBoss,1140);
+    e.prepare_attack(p);let initial=e.attack_cd;
+    e.hp=e.max_hp*0.4;e.prepare_attack(p+V::new(100.,0.));
+    assert!(e.attack_cd<initial);assert_eq!(e.attack,BossAttack::Lane);
+}
