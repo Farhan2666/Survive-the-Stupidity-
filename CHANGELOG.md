@@ -107,3 +107,6 @@ when this branch was prepared. No APK or real-world 60 FPS claim until verified.
 
 ## Asset division / avatar-motion-qa-01
 Baseline CI 49092859831 passed. Actual atlas audit found 15 unique of 16 slots in all 24 draft directions. Offline 15-frame retarget candidate and GIF tooling added; 360 unique target cells, Y119 lower bounds. Visual polish pending; no runtime or golden asset change. See AVATAR_MOTION_QA.md.
+
+## Open Arena XL navigation fix
+- Replace greedy obstacle corner steering with shared exact visibility-graph distance fields and cached legal waypoint pursuit; respect all five enemy radii, project unreachable boss targets, preserve scenery collision and prevent blocked contact. Expand navigation regression tests; CI/device verification pending.

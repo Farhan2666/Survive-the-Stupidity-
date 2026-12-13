@@ -181,3 +181,16 @@ fn shared_weapons_coexist_and_evolve(){
  assert!([Upgrade::Meteor,Upgrade::Orbit,Upgrade::Chain,Upgrade::Drone].iter().all(|&u|b.extra_evolved(u)));
  g.tick(Input::default());assert!(g.combat.zones.iter().any(|z|z.art==Art::Meteor));assert!(g.combat.helpers.iter().any(|h|h.art==Art::Blade));assert!(g.combat.helpers.iter().any(|h|h.art==Art::Drone));assert!(g.combat.impacts.iter().any(|i|i.art==Art::Lightning));
 }
+
+#[test]
+fn xl_enemy_tick_routes_around_school_in_real_simulation(){
+    let mut g=game();
+    g.player.pos=V::new(820.,650.);
+    g.enemies.push(Enemy::new(V::new(820.,340.),Kind::Meme,0));
+    for _ in 0..1200{
+        g.ticks+=1;let prev=g.enemies[0].pos;g.enemy_tick();
+        let p=g.enemies[0].pos;
+        assert!(arena_geometry::free(p,12.)&&arena_geometry::clear(prev,p,12.));
+    }
+    assert!((g.enemies[0].pos-g.player.pos).len()<=28.1,"enemy stuck: {:?}",g.enemies[0].pos);
+}

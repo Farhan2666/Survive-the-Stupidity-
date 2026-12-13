@@ -118,12 +118,12 @@ impl BossAttack {
 }
 #[derive(Clone,Debug)]
 pub struct Enemy{pub pos:V,pub kind:Kind,pub hp:f32,pub max_hp:f32,pub windup:f32,pub aim:V,
-    pub attack:BossAttack,pub attack_origin:V, tier:u8, attack_turn:u8,attack_cd:f32,id:u64}
+    pub attack:BossAttack,pub attack_origin:V, tier:u8, attack_turn:u8,attack_cd:f32,id:u64,route:arena_geometry::Route}
 impl Enemy{
     fn new(pos:V,kind:Kind,seconds:u32)->Self{
         let hp=kind.hp()*(1.+seconds as f32/700.);
         let tier=if kind==Kind::FinalBoss{4}else{(seconds/300).clamp(1,3) as u8};
-        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack:BossAttack::Target,attack_origin:pos,tier,attack_turn:0,attack_cd:2.,id:0}
+        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack:BossAttack::Target,attack_origin:pos,tier,attack_turn:0,attack_cd:2.,id:0,route:arena_geometry::Route::default()}
     }
     pub fn boss_name(&self)->&'static str {match self.tier{1=>"Meme Enforcer",2=>"Absurdia Warden",3=>"Chaos Minister",_=>"The Ultimate Stupidity"}}
     pub fn hazard_radius(&self)->f32{
@@ -180,14 +180,14 @@ pub struct Game{
     pub stupidity:f32,pub event:Option<MemeEvent>,pub event_left:f32,pub final_defeated:bool,
     pub cues:Cues,
     pub combat:combat::Combat,
-    rng:u64,spawn_cd:f32,boss_mask:u8
+    rng:u64,spawn_cd:f32,boss_mask:u8,navigation:arena_geometry::Navigation
 }
 impl Game{
     pub fn new(seed:u64,character:Character)->Self{Self{
         player:Player::new(character),enemies:Vec::with_capacity(ENEMY_CAP),
         gems:Vec::with_capacity(GEM_CAP),effects:Vec::with_capacity(EFFECT_CAP),
         phase:Phase::Playing,ticks:0,kills:0,offers:[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power],
-        stupidity:0.,event:None,event_left:0.,final_defeated:false,cues:Cues::default(),combat:combat::Combat::default(),rng:seed.max(1),spawn_cd:0.1,boss_mask:0
+        stupidity:0.,event:None,event_left:0.,final_defeated:false,cues:Cues::default(),combat:combat::Combat::default(),rng:seed.max(1),spawn_cd:0.1,boss_mask:0,navigation:arena_geometry::Navigation::default()
     }}
     pub fn seconds(&self)->u32{self.ticks/TICKS_PER_SECOND}
     fn random(&mut self)->f32{self.rng^=self.rng<<13;self.rng^=self.rng>>7;self.rng^=self.rng<<17;((self.rng>>40) as u32)as f32/16777216.}
@@ -311,11 +311,17 @@ impl Game{
                 }
             }
             let d=pos-e.pos;let dist=d.len();let reach=e.kind.radius()+15.;
-            if dist>reach{
-                let speed=(e.kind.speed()*speed_factor*STEP).min(dist-reach);
-                e.pos=arena_geometry::chase(e.pos,pos,speed,e.kind.radius());
+            // Contact cannot stop pursuit across a solid footprint. A detour
+            // uses full speed even when the straight-line separation is small.
+            let contact_line=dist<=reach+5.&&arena_geometry::clear(e.pos,pos,0.);
+            if dist>reach||!contact_line{
+                let speed=e.kind.speed()*speed_factor*STEP;
+                let speed=if contact_line{speed.min((dist-reach).max(0.))}else{speed};
+                e.pos=self.navigation.chase(e.pos,pos,speed,e.kind.radius(),self.ticks,&mut e.route);
             }
-            if (pos-e.pos).len()<=reach+1.{hurt=f32::max(hurt,if e.kind.boss(){e.kind.damage()*0.5}else{e.kind.damage()});}
+            if (pos-e.pos).len()<=reach+1.&&arena_geometry::clear(e.pos,pos,0.){
+                hurt=f32::max(hurt,if e.kind.boss(){e.kind.damage()*0.5}else{e.kind.damage()});
+            }
         }
         if hurt>0.&&self.player.invul<=0.{
             self.cues.hurt=true;self.player.hp=(self.player.hp-hurt).max(0.);self.player.invul=0.50;
