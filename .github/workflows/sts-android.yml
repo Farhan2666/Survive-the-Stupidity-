@@ -1,0 +1,159 @@
+name: STS Rust Android
+on:
+  push:
+    branches: [main, 'dev/**']
+    paths:
+      - 'game/**'
+      - '.github/workflows/sts-android.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'game/**'
+      - '.github/workflows/sts-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sts-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gameplay:
+    name: Gameplay tests and desktop build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev
+          rustc --version
+          cargo --version
+      - name: Test deterministic core
+        run: cargo test --no-default-features --lib
+      - name: Check client and build desktop executable
+        run: |
+          cargo check --all-targets
+          cargo test --lib
+          cargo build --release --bin sts
+      - name: Record dependency lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: STS-Cargo-lock
+          path: game/Cargo.lock
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Build and verify native Android APK
+    needs: gameplay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: STS-Cargo-lock
+          path: game
+      - name: Build native ARM binaries with Macroquad
+        run: |
+          set -euo pipefail
+          docker pull notfl3/cargo-apk
+          docker image inspect notfl3/cargo-apk --format '{{json .RepoDigests}}'
+          docker run --rm -v "$GITHUB_WORKSPACE/game:/root/src" -w /root/src notfl3/cargo-apk \
+            bash -lc 'rustc --version && cargo --version && cargo quad-apk build --release --bin sts --locked --nosign'
+          sudo chown -R "$(id -u):$(id -g)" game/target
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Align, sign and verify APK
+        env:
+          STS_KEYSTORE_B64: ${{ secrets.STS_KEYSTORE_B64 }}
+          STS_STORE_PASSWORD: ${{ secrets.STS_STORE_PASSWORD }}
+          STS_KEY_ALIAS: ${{ secrets.STS_KEY_ALIAS }}
+          STS_KEY_PASSWORD: ${{ secrets.STS_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$tools/apksigner"
+          test -x "$tools/zipalign"
+          shopt -s nullglob
+          apks=(game/target/android-artifacts/release/apk/*.apk)
+          test "${#apks[@]}" -eq 1
+          mkdir -p dist
+          aligned="$RUNNER_TEMP/sts-aligned.apk"
+          apk=dist/Survive-the-Stupidity-v0.1.0-Android-Alpha.apk
+          "$tools/zipalign" -f 4 "${apks[0]}" "$aligned"
+          umask 077
+          key="$RUNNER_TEMP/sts-test-signing.jks"
+          trap 'rm -f "$key"' EXIT
+          if [ -n "${STS_KEYSTORE_B64:-}" ]; then
+            : "${STS_STORE_PASSWORD:?Missing store password}"
+            : "${STS_KEY_ALIAS:?Missing key alias}"
+            : "${STS_KEY_PASSWORD:?Missing key password}"
+            printf '%s' "$STS_KEYSTORE_B64" | base64 --decode > "$key"
+          else
+            echo "::warning::Ephemeral test signing key; reinstall may be required for subsequent builds."
+            export STS_STORE_PASSWORD=android STS_KEY_PASSWORD=android STS_KEY_ALIAS=androiddebugkey
+            keytool -genkeypair -keystore "$key" -storetype JKS -alias "$STS_KEY_ALIAS" \
+              -storepass:env STS_STORE_PASSWORD -keypass:env STS_KEY_PASSWORD \
+              -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=STS Development"
+          fi
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$STS_KEY_ALIAS" \
+            --ks-pass env:STS_STORE_PASSWORD --key-pass env:STS_KEY_PASSWORD --out "$apk" "$aligned"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee dist/signature.txt
+          "$tools/zipalign" -c 4 "$apk"
+          "$tools/aapt" dump badging "$apk" | tee dist/badging.txt
+          grep -F "package: name='com.sts.survivethestupidity'" dist/badging.txt
+          grep -F "sdkVersion:'23'" dist/badging.txt
+          grep -F "launchable-activity:" dist/badging.txt
+          python3 game/tools/verify_apk.py "$apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          chmod 644 dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STS-Android-Alpha-APK
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish verified testing prerelease
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [gameplay, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: STS-Android-Alpha-APK
+          path: dist
+      - name: Create GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="android-v0.1.0-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" dist/*.apk dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "STS Android v0.1.0 Foundation (build $GITHUB_RUN_NUMBER)" \
+            --notes "Diagnostic alpha with debug shapes. Automated Rust tests and APK checks passed. Physical device performance is not yet verified. A stable signing certificate is required for in-place upgrades."
