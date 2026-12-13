@@ -17,3 +17,6 @@ New dedicated authored pixel sheets: Mio scooter, Mini Pisang companion and its 
 
 ## v0.5.2 directional walking checkpoint
 The three missing player walk sheets are now generated draft rigs (384 cells total) from verified pose references. This is locomotion only, not character-specific casting or ultimate art. Bang Migas and Si Traktor rear diagonals need final authored sprites. All casts, companion cycles and distinct sound cues remain open.
+
+## v0.5.3 combat audio checkpoint
+Ten Art types now have separate synthesized launch and impact cues (20 new WAVs, 31 SFX overall). Runtime uses the existing deterministic Art event masks, including shared weapons and Mio, with bounded playback. Audio CI, APK embedding and device listening still need verification. No new cast, ultimate or companion sprites claimed.

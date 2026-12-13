@@ -1,3 +1,7 @@
+# v0.5.3-alpha / combat-audio-01
+- Added ten distinct launch/impact WAV pairs, explicit Art-mask routing, bounded and rotating playback, and generation/mapping checks; existing UI, music, generic fallback and settings preserved.
+- Build and device audio review pending. No changes to gameplay balance or player locomotion.
+
 # v0.5.2-alpha / directional-walk-draft-01
 - Confirmed v0.5.1 CI 49087160635 passed.
 - Added reproducible 8-direction, 16-frame draft walk rigs for Mas Pisang, Bang Migas and Si Traktor from verified original pose pixels, preserving portraits and original two walk sheets. Missing directions are explicitly derived drafts; no claim of hand-authored cycles.

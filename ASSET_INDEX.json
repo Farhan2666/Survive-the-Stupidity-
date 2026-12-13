@@ -69,19 +69,19 @@
   ],
   "runtime_visual_validation": "v0.5.1 CI 49087160635 passed; physical device QA pending.",
   "audio": {
-    "status": "Original audio generator and runtime Android build verified in CI 49079555948; device listening and playback QA pending.",
+    "status": "v0.5.3 adds 20 distinct synthesized combat cues; generation, build and actual-device listening checks pending.",
     "generator": "tools/prepare_audio_assets.py",
     "workflow": ".github/workflows/sts-audio.yml",
     "bgm_loops": 1,
     "loop_seconds": 15,
-    "sfx_count": 11,
+    "sfx_count": 31,
     "sample_rate": 22050,
     "format": "mono PCM16 WAV",
     "source": "Original synthesized compositions; no external samples",
     "artifact": "STS-Original-Audio-Preview",
     "runtime": "game/src/game_audio.rs",
     "settings": "Persisted 100/50/0 BGM and SFX settings",
-    "triggers": "Explicit simulation events; playback rate-limited; menu/select cues"
+    "triggers": "Combat Art bitmasks select dedicated launch/impact WAV pairs; per-cue and global lane cooldowns, rotating priority, existing generic fallback and UI cues."
   },
   "ci_artifact": "STS-Verified-Asset-Index",
   "runtime_integration": {

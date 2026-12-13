@@ -96,6 +96,32 @@ CUES = {
 }
 
 
+# Combat cues are keyed to the Art event mask, not the selected character.
+# Each pair has a distinct timbre and launch/impact envelope.
+CUES.update({
+    "palm_launch": (.24, [(0,.21,220,90,.28,"bass"),(0,.15,0,0,.18,"noise")]),
+    "palm_impact": (.32, [(0,.26,145,42,.36,"kick"),(.025,.23,0,0,.22,"noise")]),
+    "paper_launch": (.17, [(0,.13,1100,420,.16,"pluck"),(.025,.11,0,0,.22,"noise")]),
+    "paper_impact": (.15, [(0,.10,640,240,.19,"pluck"),(0,.085,0,0,.28,"noise")]),
+    "banana_launch": (.28, [(0,.13,480,900,.20,"lead"),(.12,.14,900,390,.18,"lead")]),
+    "banana_impact": (.24, [(0,.10,420,150,.28,"pluck"),(.08,.14,720,300,.15,"pluck")]),
+    "oil_launch": (.30, [(0,.26,190,410,.26,"bass"),(.045,.19,0,0,.12,"noise")]),
+    "oil_impact": (.35, [(0,.25,170,68,.27,"bass"),(.07,.25,0,0,.24,"noise"),(.13,.14,230,100,.13,"pluck")]),
+    "mini_launch": (.22, [(0,.10,550,880,.23,"pluck"),(.09,.11,900,660,.20,"lead")]),
+    "mini_impact": (.20, [(0,.14,360,150,.25,"pluck"),(.055,.12,0,0,.13,"noise")]),
+    "meteor_launch": (.50, [(0,.45,850,150,.22,"lead"),(0,.40,0,0,.13,"noise")]),
+    "meteor_impact": (.48, [(0,.42,180,38,.38,"kick"),(.025,.36,0,0,.30,"noise")]),
+    "blade_launch": (.26, [(0,.22,1800,720,.15,"lead"),(.03,.18,0,0,.21,"noise")]),
+    "blade_impact": (.19, [(0,.16,1500,500,.23,"pluck"),(.025,.13,780,340,.14,"lead")]),
+    "lightning_launch": (.21, [(0,.18,1900,360,.22,"lead"),(0,.17,0,0,.25,"noise")]),
+    "lightning_impact": (.25, [(0,.18,2500,220,.20,"lead"),(.02,.19,0,0,.32,"noise")]),
+    "drone_launch": (.23, [(0,.10,1250,750,.20,"lead"),(.10,.12,1050,1300,.19,"pluck")]),
+    "drone_impact": (.18, [(0,.12,950,330,.21,"pluck"),(.025,.10,0,0,.19,"noise")]),
+    "bike_launch": (.47, [(0,.42,65,260,.30,"bass"),(.06,.35,125,310,.17,"lead")]),
+    "bike_impact": (.39, [(0,.31,110,35,.37,"kick"),(.03,.28,0,0,.27,"noise"),(.07,.22,380,110,.17,"bass")]),
+})
+
+
 def write_wav(path, samples):
     peak = max(abs(x) for x in samples)
     if peak <= .01 or not math.isfinite(peak):
@@ -150,7 +176,11 @@ def main():
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             assert records == generate(Path(tmp)), "Audio rendering is not reproducible"
-        assert len(records) == 12
+        assert len(records) == 32
+        assert len({r["sha256"] for r in records}) == len(records), "Duplicate audio payload"
+        for art in ("palm", "paper", "banana", "oil", "mini", "meteor", "blade", "lightning", "drone", "bike"):
+            for kind in ("launch", "impact"):
+                assert f"{art}_{kind}" in CUES
         assert records[0]["samples"] == 15*RATE
         print("Deterministic audio checks passed")
 

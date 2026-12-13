@@ -1,9 +1,13 @@
 //! Runtime audio presentation. Sound triggers come from fixed-step simulation events.
 use macroquad::{audio::{load_sound_from_bytes,play_sound,stop_sound,Sound,PlaySoundParams},prelude::*};
-use survive_the_stupidity::Cues;
+use survive_the_stupidity::{Cues,combat::Art};
 use std::{fs,path::{Path,PathBuf}};
 macro_rules! wav {($name:literal)=>{include_bytes!(concat!(env!("OUT_DIR"),"/",$name,".wav"))};}
 const COOLDOWNS:[f64;11]=[0.15,0.16,0.20,0.35,0.20,0.26,0.65,0.95,1.2,1.55,1.0];
+const ARTS:[Art;10]=[Art::Palm,Art::Paper,Art::Banana,Art::Oil,Art::Mini,Art::Meteor,Art::Blade,Art::Lightning,Art::Drone,Art::Bike];
+const CUE_COUNT:usize=11+ARTS.len()*2;
+fn combat_index(slot:usize,impact:bool)->usize{11+slot*2+usize::from(impact)}
+fn cooldown(i:usize)->f64{if i<11{COOLDOWNS[i]}else if (i-11)%2==0{0.18}else{0.24}}
 #[derive(Clone,Copy)]
 struct Levels{music:u8,sfx:u8}
 impl Default for Levels{fn default()->Self{Self{music:50,sfx:100}}}
@@ -26,20 +30,30 @@ impl Levels{
 }
 pub struct GameAudio{
     bgm:Sound, effects:Vec<Sound>, levels:Levels, path:Option<PathBuf>,
-    last:[f64;11], music_active:bool, playing:bool,
+    last:[f64;CUE_COUNT], last_combat:[f64;2], next_art:[usize;2], music_active:bool, playing:bool,
 }
 impl GameAudio{
     pub async fn load(path:Option<PathBuf>)->Self{
         let levels=path.as_deref().and_then(Levels::load).unwrap_or_default();
         let bgm=load_sound_from_bytes(wav!("bgm_republic_absurdia")).await.expect("verified BGM");
-        let mut effects=Vec::with_capacity(11);
+        let mut effects=Vec::with_capacity(CUE_COUNT);
         for bytes in [wav!("ui_select").as_slice(),wav!("weapon_fire").as_slice(),
             wav!("enemy_hit").as_slice(),wav!("player_hurt").as_slice(),wav!("xp_pickup").as_slice(),
             wav!("dash").as_slice(),wav!("level_up").as_slice(),wav!("ultimate").as_slice(),
-            wav!("boss_warning").as_slice(),wav!("victory").as_slice(),wav!("defeat").as_slice()] {
+            wav!("boss_warning").as_slice(),wav!("victory").as_slice(),wav!("defeat").as_slice(),
+            wav!("palm_launch").as_slice(),wav!("palm_impact").as_slice(),
+            wav!("paper_launch").as_slice(),wav!("paper_impact").as_slice(),
+            wav!("banana_launch").as_slice(),wav!("banana_impact").as_slice(),
+            wav!("oil_launch").as_slice(),wav!("oil_impact").as_slice(),
+            wav!("mini_launch").as_slice(),wav!("mini_impact").as_slice(),
+            wav!("meteor_launch").as_slice(),wav!("meteor_impact").as_slice(),
+            wav!("blade_launch").as_slice(),wav!("blade_impact").as_slice(),
+            wav!("lightning_launch").as_slice(),wav!("lightning_impact").as_slice(),
+            wav!("drone_launch").as_slice(),wav!("drone_impact").as_slice(),
+            wav!("bike_launch").as_slice(),wav!("bike_impact").as_slice()] {
             effects.push(load_sound_from_bytes(bytes).await.expect("verified sound cue"));
         }
-        Self{bgm,effects,levels,path,last:[-100.;11],music_active:false,playing:false}
+        Self{bgm,effects,levels,path,last:[-100.;CUE_COUNT],last_combat:[-100.;2],next_art:[0;2],music_active:false,playing:false}
     }
     pub fn music(&mut self,playing:bool){
         self.playing=playing;
@@ -51,13 +65,28 @@ impl GameAudio{
             stop_sound(&self.bgm);self.music_active=false;
         }
     }
-    fn cue(&mut self,i:usize){
-        if self.levels.sfx==0{return;}
+    fn cue(&mut self,i:usize)->bool{
+        if self.levels.sfx==0{return false;}
         let now=get_time();
-        if now-self.last[i]<COOLDOWNS[i]{return;}
+        if now-self.last[i]<cooldown(i){return false;}
         self.last[i]=now;
-        let gain=match i{1=>0.28,2=>0.22,4=>0.38,_=>0.64};
+        let gain=match i{1=>0.28,2=>0.22,4=>0.38,11..=>if (i-11)%2==0{0.31}else{0.26},_=>0.64};
         play_sound(&self.effects[i],PlaySoundParams{looped:false,volume:gain*self.levels.sfx as f32/100.});
+        true
+    }
+    // Limit simultaneous effects; rotate priority so shared weapons are not starved.
+    fn combat_cue(&mut self,bits:u16,impact:bool){
+        let lane=usize::from(impact);
+        let now=get_time();
+        if now-self.last_combat[lane]<if impact{0.12}else{0.09}{return;}
+        for offset in 0..ARTS.len(){
+            let slot=(self.next_art[lane]+offset)%ARTS.len();
+            if bits&ARTS[slot].bit()!=0 && self.cue(combat_index(slot,impact)){
+                self.last_combat[lane]=now;
+                self.next_art[lane]=(slot+1)%ARTS.len();
+                break;
+            }
+        }
     }
     pub fn select(&mut self){self.cue(0);}
     pub fn events(&mut self,c:Cues){
@@ -66,8 +95,9 @@ impl GameAudio{
         if c.defeat{self.cue(10);return;}
         if c.boss{self.cue(8);}
         if c.level{self.cue(6);}
-        if c.ultimate{self.cue(7);}else if c.fire{self.cue(1);}
-        if c.hurt{self.cue(3);}else if c.hit&&!c.ultimate{self.cue(2);}
+        if c.ultimate{self.cue(7);}
+        if c.combat_fire!=0{self.combat_cue(c.combat_fire,false);}else if c.fire&&!c.ultimate{self.cue(1);}
+        if c.hurt{self.cue(3);}else if c.combat_impact!=0{self.combat_cue(c.combat_impact,true);}else if c.hit&&!c.ultimate{self.cue(2);}
         if c.xp&&!c.level{self.cue(4);}
         if c.dash{self.cue(5);}
     }
@@ -100,5 +130,23 @@ impl GameAudio{
             if self.levels.sfx==0{for s in &self.effects{stop_sound(s);}}else{self.select();}
         }
         Some(self.path.as_deref().is_some_and(|p|self.levels.save(p).is_ok()))
+    }
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]
+    fn every_combat_art_has_unique_launch_and_impact_slots(){
+        let mut bits=0u16;
+        for (i,art) in ARTS.iter().enumerate(){
+            assert_eq!(bits&art.bit(),0);
+            bits|=art.bit();
+            assert_eq!(combat_index(i,false),11+2*i);
+            assert_eq!(combat_index(i,true),12+2*i);
+            assert!(combat_index(i,true)<CUE_COUNT);
+        }
+        assert_eq!(bits,0x03ff);
+        assert_eq!(CUE_COUNT,31);
     }
 }
