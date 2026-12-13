@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "source_manifest": "assets/manifest.json",
+  "archive_directory": "assets/archives/",
+  "entry_count": 213,
+  "entry_count_note": "Archive entries include previews, duplicates and metadata; not unique assets.",
+  "status": "Original archives retained; not yet integrated into renderer; per-entry metadata not yet generated.",
+  "inspect_command": "python tools/index_assets.py --contains gemoy",
+  "index_tool": "tools/index_assets.py",
+  "batches": [
+    {
+      "batch": 1,
+      "archive": "STS_Asset_Batch_01.zip",
+      "entries": 16
+    },
+    {
+      "batch": 2,
+      "archive": "STS_Asset_Batch_02.zip",
+      "entries": 20
+    },
+    {
+      "batch": 3,
+      "archive": "STS_Asset_Batch_03.zip",
+      "entries": 35,
+      "parts": 3
+    },
+    {
+      "batch": 4,
+      "archive": "STS_Asset_Batch_04.zip",
+      "entries": 51
+    },
+    {
+      "batch": 5,
+      "archive": "STS_Asset_Batch_05.zip",
+      "entries": 44
+    },
+    {
+      "batch": 6,
+      "archive": "STS_Asset_Batch_06.zip",
+      "entries": 47
+    }
+  ],
+  "character_walk_coverage_reported_in_original_readme": [
+    {
+      "character": "Pak Gemoy",
+      "directions": 8,
+      "frames_per_direction": 14
+    },
+    {
+      "character": "Pak Lurus",
+      "directions": 8,
+      "frames_per_direction": 15
+    },
+    {
+      "character": "Mas Pisang",
+      "directions": 1,
+      "frames_per_direction": 16
+    },
+    {
+      "character": "Bang Migas",
+      "directions": 1,
+      "frames_per_direction": 16
+    },
+    {
+      "character": "Si Traktor",
+      "directions": 1,
+      "frames_per_direction": 16
+    }
+  ],
+  "runtime_visual_validation": "pending",
+  "audio": "No runtime audio integrated yet."
+}

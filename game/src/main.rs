@@ -1,5 +1,8 @@
 //! Diagnostic view only. Original pixel-art archives remain untouched.
 use macroquad::prelude::*;
+mod control_editor;
+use control_editor::{Controls,Editor,Exit};
+use survive_the_stupidity::control_layout::Layout;
 use survive_the_stupidity::{Game,Input,V,Character,Style,Kind,Phase,CHARACTERS,WIDTH,HEIGHT,STEP,RUN_SECONDS};
 fn config()->Conf{Conf{window_title:"Survive the Stupidity | Roguelite Core".to_owned(),window_width:1280,window_height:720,high_dpi:false,..Default::default()}}
 fn color(c:Character)->Color{match c{Character::PakGemoy=>SKYBLUE,Character::PakLurus=>GREEN,Character::MasPisang=>GOLD,Character::BangMigas=>PURPLE,Character::SiTraktor=>ORANGE}}
@@ -30,12 +33,6 @@ fn draw_select(){
     center("Move to survive. Weapons attack automatically. Dash and ultimate are manual.",Rect::new(0.,h*0.81,w,h*0.08),fs*0.83,LIGHTGRAY);
     center("Prototype gameplay UI - final pixel art not yet connected",Rect::new(0.,h*0.90,w,h*0.06),fs*0.65,GRAY);
 }
-#[derive(Clone,Copy)]
-struct Controls{joy:Vec2,dash:Vec2,ult:Vec2,r:f32}
-impl Controls{
-    fn screen()->Self{let w=screen_width();let h=screen_height();let r=(w.min(h)*0.070).clamp(20.,62.);
-        Self{joy:vec2(r*2.1,h-r*2.1),dash:vec2(w-r*1.4,h-r*1.6),ult:vec2(w-r*3.5,h-r*1.4),r}}
-}
 fn held(a:KeyCode,b:KeyCode)->bool{is_key_down(a)||is_key_down(b)}
 fn active(t:&Touch)->bool{matches!(t.phase,TouchPhase::Started|TouchPhase::Moved|TouchPhase::Stationary)}
 fn sample(c:Controls,joy:&mut Option<u64>)->Input{
@@ -44,12 +41,12 @@ fn sample(c:Controls,joy:&mut Option<u64>)->Input{
         dash:is_key_pressed(KeyCode::Space),ultimate:is_key_pressed(KeyCode::Q)};
     let ts=touches();
     if joy.is_some_and(|id|!ts.iter().any(|t|t.id==id&&active(t))){*joy=None;}
-    if joy.is_none(){*joy=ts.iter().find(|t|active(t)&&t.phase==TouchPhase::Started&&t.position.distance(c.joy)<c.r*1.7).map(|t|t.id);}
+    if joy.is_none(){*joy=ts.iter().find(|t|active(t)&&t.phase==TouchPhase::Started&&t.position.distance(c.joy)<c.joy_r*1.7).map(|t|t.id);}
     for t in ts.iter().filter(|t|active(t)){
-        if Some(t.id)==*joy{let d=(t.position-c.joy)/(c.r*1.3);result.movement=V::new(d.x,d.y).limit();}
+        if Some(t.id)==*joy{let d=(t.position-c.joy)/(c.joy_r*1.3);result.movement=V::new(d.x,d.y).limit();}
         else if t.phase==TouchPhase::Started{
-            result.dash|=t.position.distance(c.dash)<=c.r*1.15;
-            result.ultimate|=t.position.distance(c.ult)<=c.r*1.15;
+            result.dash|=t.position.distance(c.dash)<=c.dash_r*1.15;
+            result.ultimate|=t.position.distance(c.ult)<=c.ult_r*1.15;
         }
     }
     result
@@ -105,12 +102,12 @@ fn render(g:&Game,c:Controls,input:Input){
     let spec=p.character.spec();
     let weapon=format!("{} Lv {}{} | Aura {}",spec.weapon,p.build.weapon,if p.build.evolved{" EVO"}else{""},p.build.aura);
     center(&weapon,Rect::new(w*0.28,h-fs*1.6,w*0.44,fs),fs*0.78,LIGHTGRAY);
-    draw_circle(c.joy.x,c.joy.y,c.r*1.55,Color::from_rgba(15,23,35,150));draw_circle_lines(c.joy.x,c.joy.y,c.r*1.55,2.,LIGHTGRAY);
-    let m=input.movement.limit();let knob=c.joy+vec2(m.x,m.y)*c.r;
-    draw_circle(knob.x,knob.y,c.r*0.60,Color::from_rgba(190,214,226,220));
+    draw_circle(c.joy.x,c.joy.y,c.joy_r*1.55,Color::from_rgba(15,23,35,150));draw_circle_lines(c.joy.x,c.joy.y,c.joy_r*1.55,2.,LIGHTGRAY);
+    let m=input.movement.limit();let knob=c.joy+vec2(m.x,m.y)*c.joy_r;
+    draw_circle(knob.x,knob.y,c.joy_r*0.60,Color::from_rgba(190,214,226,220));
     let dash=if p.dash_cd>0.{format!("{:.1}s",p.dash_cd)}else{"DASH".into()};
     let ult=if p.ultimate_charge>=99.99{"ULT".into()}else{format!("{:.0}%",p.ultimate_charge)};
-    button(c.dash,c.r,&dash,p.dash_cd<=0.);button(c.ult,c.r,&ult,p.ultimate_charge>=99.99);
+    button(c.dash,c.dash_r,&dash,p.dash_cd<=0.);button(c.ult,c.ult_r,&ult,p.ultimate_charge>=99.99);
 }
 fn upgrade_rects()->[Rect;3]{
     let w=screen_width();let h=screen_height();let gap=w*0.025;let cw=(w*0.84-gap*2.)/3.;
@@ -151,10 +148,23 @@ fn numbered_choice()->Option<usize>{
 async fn main(){
     let mut run:Option<Game>=None;let mut seed=0u64;let mut accumulator=0.;let mut joystick=None;
     let mut dash_pending=false;let mut ult_pending=false;
+    let mut layout=Layout::default();let mut editor:Option<Editor>=None;
     loop{
-        let click=tap();let number=numbered_choice();let c=Controls::screen();
+        if let Some(e)=editor.as_mut(){
+            if let Some(exit)=e.frame(){
+                if let Exit::Save(new_layout)=exit{layout=new_layout;}
+                editor=None;joystick=None;accumulator=0.;dash_pending=false;ult_pending=false;
+            }
+            next_frame().await;continue;
+        }
+        let click=tap();let number=numbered_choice();let c=Controls::screen(&layout);
+        let can_edit=run.as_ref().map_or(true,|g|g.phase==Phase::Playing);
+        if can_edit&&(is_key_pressed(KeyCode::F2)||click.is_some_and(|p|control_editor::entry_rect().contains(p))){
+            editor=Some(Editor::new(layout));joystick=None;accumulator=0.;dash_pending=false;ult_pending=false;
+            next_frame().await;continue;
+        }
         if run.is_none(){
-            draw_select();
+            draw_select();control_editor::draw_entry();
             let pick=number.or_else(||click.and_then(|p|character_rects().iter().position(|r|r.contains(p))));
             if let Some(i)=pick.filter(|i|*i<CHARACTERS.len()){
                 seed=seed.wrapping_add(1);run=Some(Game::new(seed,CHARACTERS[i]));
@@ -172,6 +182,7 @@ async fn main(){
                             dash_pending=false;ult_pending=false;accumulator-=STEP;
                         }
                         render(g,c,input);
+                        if g.phase==Phase::Playing{control_editor::draw_entry();}
                         if g.phase==Phase::Upgrade{draw_upgrades(g);accumulator=0.;joystick=None;}
                         else if matches!(g.phase,Phase::Victory|Phase::Defeat){draw_end(g);}
                     }

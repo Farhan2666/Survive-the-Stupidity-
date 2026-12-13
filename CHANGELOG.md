@@ -1,0 +1,33 @@
+# Changelog
+## v0.3.0-alpha / controls-01 — 2026-12-13
+- Added movable/resizable session control layout, in-game editor and geometry tests.
+- Added canonical checkpoint documents and selective asset index tool. Existing archives untouched.
+- Previous CI successful; new CI and device validation pending at authoring.
+## Historical v0.3.0 baseline
+# Development checkpoint: v0.3.0 — corrected action survival roguelite
+
+Authoritative next development branch: dev/roguelite-core. See DESIGN.md before further changes.
+The abandoned dev/inventory-progression branch is retained for history only. It is NOT a basis for future gameplay.
+Based on dev/rust-foundation at a9b6bcea05b7be1e95d44723e8c358f48c805246 to preserve the Android SDK fix.
+
+- [x] Restore original STS direction: Epic + Meme, Republic Absurdia, HoloCure / Vampire Survivors style.
+- [x] Replace manual combat and inventory loop with five selectable fictional characters and automatic attack profiles.
+- [x] Add eight-direction movement, manual dash with cooldown/invulnerability, manual charge-based ultimate.
+- [x] Implement timer-driven horde spawning, scaling, boss telegraphs and four scheduled boss encounters.
+- [x] Implement XP gems, magnet pickup and paused, distinct three-choice upgrade offers with sequential level-ups.
+- [x] Implement ranked build and prototype weapon evolution, Stupidity Meter and three timed random events.
+- [x] Implement 20-minute victory gate, defeat/retry, selection and level-up UI with touch and keyboard.
+- [x] Add 18 regression tests for corrected core (not executed at authoring).
+- [x] Preserve asset archive and the existing Rust + Macroquad Android build pipeline.
+- [ ] Confirm corrected core tests, desktop build, Android APK and real-device runtime/performance.
+- [ ] Fix any CI failures before main; commit verified Cargo.lock and pin tested toolchain dependencies.
+- [ ] Restore original detailed character ability design if recovered; balance prototype values.
+- [ ] Implement proper projectile animations, expanded weapons/evolutions, boss patterns, stage art.
+- [ ] Implement permanent Mastery, Meme Points, unlocks, outfits, achievements, save, modes and audio.
+- [ ] Integrate existing sprite batches and validate full 8-direction animation coverage.
+- [ ] Merge corrected branch into main only after required checks.
+
+Old v0.1.0 CI passed ten tests and desktop build; this does NOT validate v0.3.0.
+Android first attempt failed due to missing android-29/android.jar; fixed toolchain branch was still running
+when this branch was prepared. No APK or real-world 60 FPS claim until verified.
+

@@ -372,3 +372,5 @@ impl Game{
 
 #[cfg(test)]
 mod tests;
+
+pub mod control_layout;
