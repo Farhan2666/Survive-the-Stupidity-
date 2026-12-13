@@ -5,4 +5,4 @@
 4. Balance and device FPS/touch QA before main.
 
 ## Asset division parallel checkpoint
-See AVATAR_MOTION_QA.md for offline candidate reproduction and visual approval gate. Polish collar/garment and rear poses before atlas integration; keep Gemoy/Lurus unchanged. Then match renderer counts and test actual Android movement.
+Check avatar-motion-polish-02 CI and new atlas artifact, then test actual Android movement and idle transition; preserve Gemoy/Lurus. Remaining cast/ultimate/hit/death and companions pending.

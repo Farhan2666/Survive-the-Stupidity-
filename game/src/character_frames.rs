@@ -11,7 +11,7 @@ pub fn walk_cell(character: Character, facing: Direction, clock: f32, moving: bo
     let count = match character {
         Character::PakGemoy => 14,
         Character::PakLurus => 15,
-        Character::MasPisang | Character::BangMigas | Character::SiTraktor => 16,
+        Character::MasPisang | Character::BangMigas | Character::SiTraktor => 15,
     };
     let row = match facing {
         Direction::N => 0, Direction::NE => 1, Direction::E => 2, Direction::SE => 3,
@@ -43,7 +43,7 @@ mod tests {
         let dirs = [Direction::N, Direction::NE, Direction::E, Direction::SE,
                     Direction::S, Direction::SW, Direction::W, Direction::NW];
         for (character, count) in [(Character::PakGemoy, 14u32), (Character::PakLurus, 15),
-            (Character::MasPisang, 16), (Character::BangMigas, 16), (Character::SiTraktor, 16)] {
+            (Character::MasPisang, 15), (Character::BangMigas, 15), (Character::SiTraktor, 15)] {
             for (row, facing) in dirs.iter().copied().enumerate() {
                 for col in 0..count {
                     assert_eq!(walk_cell(character, facing, (col as f32 + 0.5)*FRAME_SECONDS, true),
@@ -64,13 +64,14 @@ mod tests {
     }
 
     #[test]
-    fn idle_preserves_direction_and_draft_walks_wrap() {
+    fn idle_preserves_direction_and_polished_walks_wrap() {
         assert_eq!(walk_cell(Character::PakGemoy, Direction::NW, 9.0, false), Some((0, 7)));
         assert_eq!(walk_cell(Character::PakLurus, Direction::E, f32::NAN, true), Some((0, 2)));
         for c in [Character::MasPisang, Character::BangMigas, Character::SiTraktor] {
             assert_eq!(walk_cell(c, Direction::S, 1.0, true), Some((12, 4)));
-            assert_eq!(walk_cell(c, Direction::NE, 1.25, true), Some((15, 1)));
-            assert_eq!(walk_cell(c, Direction::NE, 1.29, true), Some((0, 1)));
+            assert_eq!(walk_cell(c, Direction::NE, 1.15, true), Some((14, 1)));
+            assert_eq!(walk_cell(c, Direction::NE, 1.21, true), Some((0, 1)));
+            assert_eq!(walk_cell(c, Direction::NE, 1.29, true), Some((1, 1)));
             assert_eq!(walk_cell(c, Direction::NW, 9.0, false), Some((0, 7)));
         }
     }

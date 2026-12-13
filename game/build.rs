@@ -6,6 +6,9 @@ fn main() {
     for path in [
         "../tools/prepare_character_assets.py",
         "../tools/prepare_directional_walks.py",
+        "../tools/avatar_rework_candidate.py",
+        "../tools/avatar_rework_polish.py",
+        "../tools/requirements-avatar-art.txt",
         "../tools/prepare_audio_assets.py",
         "tools/prepare_combat_assets.py",
         "../assets/archives/STS_Asset_Batch_04.zip",

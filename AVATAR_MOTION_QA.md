@@ -11,7 +11,7 @@ Baseline: dev/roguelite-core 2b7f5ac9cb126d8dd2f661f08ef0b106ecb29bfc. Android C
 ## Reproduce the candidate and GIF package
 Run the following from repo root on the unchanged baseline assets. Offline QA needs Pillow 12.3.0 and NumPy 2.3.5; these are NOT new game dependencies.
 
-    python3 tools/prepare_character_assets.py --output /tmp/sts-walk-baseline
+    python3 tools/prepare_character_assets.py --draft-reference --output /tmp/sts-walk-baseline
     python3 -m pip install Pillow==12.3.0 numpy==2.3.5
     python3 tools/avatar_rework_candidate.py --source /tmp/sts-walk-baseline --output /tmp/sts-walk-candidate
     python3 tools/avatar_rework_qa.py --source /tmp/sts-walk-baseline --candidate /tmp/sts-walk-candidate --output /tmp/sts-walk-review
@@ -20,3 +20,6 @@ Expected: three transparent 1920x1024 sheets, per-character atlas JSON, five GIF
 
 ## Gate and handoff
 Asset division: hand-correct original clothing and distinct anatomical poses and confirm visual loop quality in all eight directions. Game Development: only after approval, wire validated atlas metadata, match counts, handle idle transition and speed/stride matching; use original skill/event contracts, add states without gameplay changes. QA: compare in Android at actual 64px display, screen-record same direction/velocity, check pivots, sliding, FPS and touch. Keep golden PNGs byte-identical, keep main unchanged. No final visual asset committed until these gates pass.
+
+## Polish v2 — development integration
+Polished collar, garment, insignia and alpha seams. Local QA: 15 distinct frames per direction, 360 cells total, Y119, one connected silhouette, at most two enclosed transparent pixels. Default loader generates the three new sheets and validates decoded SHA-256 against reviewed pixels; Rust counts match 15. Pinned Python packages are build-time only. Device QA and other animation states remain pending. Use --draft-reference to reproduce the old baseline.

@@ -51,7 +51,7 @@ impl CharacterArt {
             DrawTextureParams { dest_size: Some(vec2(size, size)), ..Default::default() });
     }
 
-    /// Five walk sheets; the last three are generated draft rigs from archived poses.
+    /// Five walk sheets: two unchanged originals and three polished directional atlases.
     pub fn draw_player(&self, player: &Player) -> bool {
         let Some((col, row)) = walk_cell(player.character, player.facing,
                                          player.animation_clock, player.moving) else {

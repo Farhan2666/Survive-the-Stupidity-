@@ -7,6 +7,9 @@ on:
       - 'tools/index_assets.py'
       - 'tools/prepare_character_assets.py'
       - 'tools/prepare_directional_walks.py'
+      - 'tools/avatar_rework_candidate.py'
+      - 'tools/avatar_rework_polish.py'
+      - 'tools/requirements-avatar-art.txt'
       - 'tools/prepare_audio_assets.py'
       - 'assets/manifest.json'
       - 'assets/archives/**'
@@ -37,6 +40,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned avatar art build tools
+        working-directory: .
+        run: python3 -m pip install -r tools/requirements-avatar-art.txt
       - name: Verify original assets and generate compact catalogue
         working-directory: .
         run: |
@@ -61,8 +70,10 @@ jobs:
         run: python3 tools/prepare_character_assets.py --output "$RUNNER_TEMP/sts-player-art"
       - uses: actions/upload-artifact@v4
         with:
-          name: STS-All-Five-8-Direction-Walks-v0.5.4
-          path: ${{ runner.temp }}/sts-player-art/*_walk.png
+          name: STS-All-Five-8-Direction-Walks-polish-v2
+          path: |
+            ${{ runner.temp }}/sts-player-art/*_walk.png
+            ${{ runner.temp }}/sts-player-art/*_walk.json
           if-no-files-found: error
           retention-days: 14
       - name: Install build tools
@@ -97,6 +108,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned avatar art build tools
+        working-directory: .
+        run: python3 -m pip install -r tools/requirements-avatar-art.txt
       - uses: actions/download-artifact@v4
         with:
           name: STS-Cargo-lock

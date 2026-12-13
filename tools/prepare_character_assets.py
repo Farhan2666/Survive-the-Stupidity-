@@ -219,7 +219,7 @@ WORLD = {
 }
 
 
-def load_assets(root=ROOT):
+def load_assets(root=ROOT, *, draft_reference=False):
     result = {}
     with verified_archive(root, 1) as portraits:
         for character in CHARACTERS:
@@ -238,6 +238,16 @@ def load_assets(root=ROOT):
             data = generate_walk(walks.read(f"{character}/pose.png"), meta, character)
             check_png(data, 16 * 128, 8 * 128)
             result[f"{character}_walk.png"] = data
+    if not draft_reference:
+        from PIL import Image
+        from avatar_rework_polish import render_atlas, metadata
+        reference = Image.open(io.BytesIO(result["pak_lurus_walk.png"])).convert("RGBA")
+        for character in DRAFT_WALKS:
+            key = f"{character}_walk.png"
+            target = Image.open(io.BytesIO(result[key])).convert("RGBA")
+            result[key] = render_atlas(reference, target, character)
+            check_png(result[key], 15 * 128, 8 * 128)
+            check_walk(metadata(result[key], character), character, 15)
     for batch, entries in WORLD.items():
         with verified_archive(root, batch) as archive:
             for path, output, size in entries:
@@ -250,12 +260,18 @@ def load_assets(root=ROOT):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--draft-reference", action="store_true", help="Offline QA: extract the old pose-derived baseline")
     args = parser.parse_args()
-    assets = load_assets()
+    assets = load_assets(draft_reference=args.draft_reference)
     args.output.mkdir(parents=True, exist_ok=True)
     for name, data in assets.items():
         (args.output / name).write_bytes(data)
         print(f"Verified and prepared {name}: {len(data):,} bytes")
+    if not args.draft_reference:
+        from avatar_rework_polish import metadata
+        for character in DRAFT_WALKS:
+            meta = metadata(assets[f"{character}_walk.png"], character)
+            (args.output / f"{character}_walk.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -1,3 +1,6 @@
+# Avatar-motion-polish-02
+- Integrated polished 15-frame directional walk generation with exact pixel QA and matching renderer counts. Golden assets unchanged. Android CI and physical device review pending.
+
 - UI follow-up: fixed missing closing brace in control editor action helper after CI 49096516020 failed; no gameplay or asset changes. New CI pending.
 
 # v0.5.4-alpha / survivors-ui-01
