@@ -109,12 +109,8 @@ impl GameAudio{
     pub fn draw(&self){
         for (i,r) in Self::rects().iter().enumerate(){
             let value=if i==0{self.levels.music}else{self.levels.sfx};
-            draw_rectangle(r.x,r.y,r.w,r.h,Color::from_rgba(24,35,44,245));
-            draw_rectangle_lines(r.x,r.y,r.w,r.h,1.5,if value>0{GOLD}else{GRAY});
             let label=format!("{} {}%",if i==0{"BGM"}else{"SFX"},value);
-            let fs=(r.h*0.43).min(r.w*0.13).max(9.);
-            let m=measure_text(&label,None,fs as u16,1.);
-            draw_text(&label,r.x+(r.w-m.width)*0.5,r.y+(r.h+m.height)*0.5,fs,WHITE);
+            crate::ui::action(*r,&label,if value>0{crate::ui::BRASS}else{crate::ui::MUTED});
         }
     }
     /// Tap to cycle 100 / 50 / 0. Storage failure leaves usable session settings.

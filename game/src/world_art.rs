@@ -5,7 +5,7 @@ use crate::character_art::CharacterArt;
 #[path="combat_art.rs"]
 mod combat_art;
 use combat_art::CombatArt;
-use survive_the_stupidity::{Character,Enemy,Effect,Kind,Style,WIDTH,HEIGHT};
+use survive_the_stupidity::{Character,Enemy,Effect,Kind,Style,Upgrade,WIDTH,HEIGHT};
 
 macro_rules! original {
     ($name:literal) => { include_bytes!(concat!(env!("OUT_DIR"), "/", $name)) };
@@ -207,6 +207,17 @@ impl WorldArt {
     pub fn weapon(&self,c:Character,p:Vec2,size:f32) {
         let i=match c{Character::PakGemoy=>0,Character::PakLurus=>1,Character::MasPisang=>2,Character::BangMigas=>3,Character::SiTraktor=>4};
         if c==Character::PakGemoy{sprite(&self.props[3],p,size,WHITE);}else if c==Character::SiTraktor{self.combat_art.weapon(Art::Mini,p,size);}else{sprite(&self.weapons[i],p,size,WHITE);}
+    }
+    pub fn hud_weapon(&self,u:Upgrade,c:Character,p:Vec2,size:f32){
+        match u{
+            Upgrade::Weapon=>self.weapon(c,p,size),
+            Upgrade::Aura=>sprite(&self.effects[4],p,size,WHITE),
+            Upgrade::Meteor=>self.moving_sprite(Art::Meteor,p,size,0.),
+            Upgrade::Orbit=>self.moving_sprite(Art::Blade,p,size,0.),
+            Upgrade::Chain=>self.moving_sprite(Art::Lightning,p,size,0.),
+            Upgrade::Drone=>{let _=self.combat_art.weapon(Art::Drone,p,size);},
+            _=>{}
+        }
     }
     pub fn icon(&self,i:usize,p:Vec2,size:f32) {
         if let Some(tex)=self.icons.get(i){sprite(tex,p,size,WHITE);}

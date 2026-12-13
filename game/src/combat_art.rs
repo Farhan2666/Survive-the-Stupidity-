@@ -68,6 +68,7 @@ impl CombatArt {
         match a {
             Art::Mini=>self.mini.draw(p,size,0,0.,false,WHITE),
             Art::Oil=>self.oil.draw(p,size,0,0.,false,WHITE),
+            Art::Drone=>self.drone.draw(p,size,0,0.,false,WHITE),
             _=>return false,
         }
         true

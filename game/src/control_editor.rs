@@ -15,16 +15,8 @@ impl Controls {
             dash_r:c[DASH].radius,ult_r:c[ULT].radius }
     }
 }
-fn label(s:&str,r:Rect,size:f32,col:Color) {
-    let size=size.max(10.);
-    let m=measure_text(s,None,size as u16,1.);
-    draw_text(s,r.x+(r.w-m.width)*0.5,r.y+(r.h+m.height)*0.5,size,col);
-}
-fn action(r:Rect,s:&str,selected:bool) {
-    draw_rectangle(r.x,r.y,r.w,r.h,Color::from_rgba(24,35,44,255));
-    draw_rectangle_lines(r.x,r.y,r.w,r.h,2.,if selected{GOLD}else{LIGHTGRAY});
-    label(s,r,(r.h*0.42).min(r.w*0.12),WHITE);
-}
+fn label(s:&str,r:Rect,size:f32,col:Color){crate::ui::center(s,r,size,col);}
+fn action(r:Rect,s:&str,selected:bool){crate::ui::action(r,s,if selected{crate::ui::BRASS}else{crate::ui::MUTED});
 pub fn entry_rect()->Rect {
     let w=screen_width();let h=screen_height();
     Rect::new(w*0.42,h*0.155,w*0.16,h*0.07)
@@ -44,7 +36,7 @@ impl Editor {
     }
     fn draw(&self) {
         let w=screen_width();let h=screen_height();let fs=(h*0.04).clamp(12.,28.);
-        clear_background(Color::from_rgba(15,25,30,255));
+        clear_background(Color::from_rgba(23,26,20,255));
         label("CUSTOM CONTROLS",Rect::new(0.,h*0.015,w,h*0.07),fs*1.25,GOLD);
         for (i,r) in Self::toolbar().iter().enumerate() {
             action(*r,["SMALLER","BIGGER","RESET","CANCEL","SAVE"][i],i==4);
@@ -57,9 +49,9 @@ impl Editor {
         for (i,c) in self.draft.circles(w,h).iter().enumerate() {
             let radius=if i==JOY{c.radius*1.55}else{c.radius};
             let col=if self.selected==i{GOLD}else{LIGHTGRAY};
-            draw_circle(c.x,c.y,radius,Color::from_rgba(37,62,67,220));
+            draw_circle(c.x,c.y,radius,Color::from_rgba(42,47,33,220));
             draw_circle_lines(c.x,c.y,radius,3.,col);
-            if i==JOY {draw_circle(c.x,c.y,c.radius*0.60,Color::from_rgba(190,214,226,220));}
+            if i==JOY {draw_circle(c.x,c.y,c.radius*0.60,Color::from_rgba(168,164,126,220));}
             label(["MOVE","DASH","ULT"][i],Rect::new(c.x-radius,c.y-radius,radius*2.,radius*2.),(c.radius*0.40).max(10.),WHITE);
         }
     }
