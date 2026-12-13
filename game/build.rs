@@ -1,0 +1,30 @@
+//! Prepare original PNGs at build time, then embed them in the native client.
+use std::{env, path::PathBuf, process::Command};
+
+fn main() {
+    println!("cargo:rerun-if-env-changed=STS_PYTHON");
+    for path in [
+        "../tools/prepare_character_assets.py",
+        "../assets/manifest.json",
+        "../assets/archives/STS_Asset_Batch_01.zip",
+        "../assets/archives/STS_Asset_Batch_03.zip.part01",
+        "../assets/archives/STS_Asset_Batch_03.zip.part02",
+        "../assets/archives/STS_Asset_Batch_03.zip.part03",
+    ] {
+        println!("cargo:rerun-if-changed={path}");
+    }
+    // The headless deterministic core must not depend on Python or image assets.
+    if env::var_os("CARGO_FEATURE_CLIENT").is_none() {
+        return;
+    }
+    let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
+    let script = root.join("../tools/prepare_character_assets.py");
+    let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
+    let python = env::var_os("STS_PYTHON").unwrap_or_else(|| {
+        if cfg!(windows) { "python".into() } else { "python3".into() }
+    });
+    let status = Command::new(python)
+        .arg(script).arg("--output").arg(&out)
+        .status().expect("Python 3 is required to prepare original STS assets; set STS_PYTHON if needed");
+    assert!(status.success(), "Original STS character asset validation failed");
+}

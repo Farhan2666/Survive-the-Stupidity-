@@ -1,4 +1,8 @@
 # Changelog
+## v0.3.0-alpha / art-01 — 2026-12-13
+- Connected five original portraits and two verified eight-direction walk sheets, using original PNGs, nearest sampling and source frame timing/anchor.
+- Added build-time archive and frame validation, three pure mapping tests, and exact embedded PNG checks in both Android libraries.
+- No full client/Android/device validation at authoring; remaining player, enemy/stage art and audio pending.
 ## v0.3.0-alpha / controls-02 — 2026-12-13
 - Added durable control settings with versioned validation, atomic replacement, platform-specific private paths and two regression tests.
 - Added CI-verified archive metadata catalogue and filtered Gemoy/Lurus audit for actual sprite integration.

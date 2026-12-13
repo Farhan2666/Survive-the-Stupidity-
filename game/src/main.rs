@@ -1,7 +1,9 @@
-//! Diagnostic view only. Original pixel-art archives remain untouched.
+//! Original character art with diagnostic enemies and stage; archives remain untouched.
 use macroquad::prelude::*;
 mod control_editor;
 mod settings_path;
+mod character_art;
+use character_art::CharacterArt;
 use control_editor::{Controls,Editor,Exit};
 use survive_the_stupidity::control_layout::Layout;
 use survive_the_stupidity::{Game,Input,V,Character,Style,Kind,Phase,CHARACTERS,WIDTH,HEIGHT,STEP,RUN_SECONDS};
@@ -18,21 +20,21 @@ fn character_rects()->[Rect;5]{
     let w=screen_width();let h=screen_height();let gap=w*0.014;let cw=(w*0.9-gap*4.)/5.;
     std::array::from_fn(|i|Rect::new(w*0.05+i as f32*(cw+gap),h*0.29,cw,h*0.46))
 }
-fn draw_select(){
+fn draw_select(art:&CharacterArt){
     let w=screen_width();let h=screen_height();let fs=(h*0.040).clamp(12.,29.);
     clear_background(Color::from_rgba(15,20,32,255));
     center("SURVIVE THE STUPIDITY",Rect::new(0.,h*0.045,w,h*0.13),fs*1.65,GOLD);
     center("Republic Absurdia | 20-minute survival",Rect::new(0.,h*0.17,w,h*0.08),fs,LIGHTGRAY);
     for (i,r) in character_rects().iter().enumerate(){
         let c=CHARACTERS[i];let s=c.spec();panel(*r,color(c));
-        let cx=r.x+r.w/2.;draw_circle(cx,r.y+r.h*0.24,r.w.min(r.h)*0.14,color(c));
+        let cx=r.x+r.w/2.;art.portrait(c,vec2(cx,r.y+r.h*0.23),(r.h*0.40).min(r.w*0.78));
         center(s.name,Rect::new(r.x,r.y+r.h*0.44,r.w,r.h*0.18),fs.min(r.w*0.12),WHITE);
         center(s.weapon,Rect::new(r.x,r.y+r.h*0.62,r.w,r.h*0.12),fs*0.8,GOLD);
         center(&format!("{} HP",s.hp as u32),Rect::new(r.x,r.y+r.h*0.75,r.w,r.h*0.12),fs*0.75,LIGHTGRAY);
         center(&format!("{}",i+1),Rect::new(r.x,r.y+r.h*0.87,r.w,r.h*0.12),fs*0.65,GRAY);
     }
     center("Move to survive. Weapons attack automatically. Dash and ultimate are manual.",Rect::new(0.,h*0.81,w,h*0.08),fs*0.83,LIGHTGRAY);
-    center("Prototype gameplay UI - final pixel art not yet connected",Rect::new(0.,h*0.90,w,h*0.06),fs*0.65,GRAY);
+    center("2 animated characters | 3 characters with diagnostic gameplay sprites",Rect::new(0.,h*0.90,w,h*0.06),fs*0.65,GRAY);
 }
 fn held(a:KeyCode,b:KeyCode)->bool{is_key_down(a)||is_key_down(b)}
 fn active(t:&Touch)->bool{matches!(t.phase,TouchPhase::Started|TouchPhase::Moved|TouchPhase::Stationary)}
@@ -57,7 +59,7 @@ fn button(p:Vec2,r:f32,s:&str,ready:bool){
     draw_circle_lines(p.x,p.y,r,2.,if ready{SKYBLUE}else{GRAY});
     center(s,Rect::new(p.x-r,p.y-r,r*2.,r*2.),r*0.39,WHITE);
 }
-fn render(g:&Game,c:Controls,input:Input){
+fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt){
     let w=screen_width();let h=screen_height();let scale=(w/960.).min(h/540.).max(0.2);
     let size=vec2(w/scale,h/scale);let pos=vec2(g.player.pos.x,g.player.pos.y);
     let top=pos-size*0.5;
@@ -85,8 +87,10 @@ fn render(g:&Game,c:Controls,input:Input){
     }
     let p=&g.player;let bob=if p.moving{(p.animation_clock*22.).sin().abs()*3.}else{0.};
     draw_ellipse(p.pos.x,p.pos.y+12.,16.,7.,0.,Color::from_rgba(5,9,13,130));
-    draw_rectangle(p.pos.x-12.,p.pos.y-20.-bob,24.,32.,if p.invul>0.{WHITE}else{color(p.character)});
-    let d=p.facing.vector();draw_circle(p.pos.x+d.x*10.,p.pos.y-6.-bob+d.y*10.,4.,WHITE);
+    if !art.draw_player(p) {
+        draw_rectangle(p.pos.x-12.,p.pos.y-20.-bob,24.,32.,if p.invul>0.{WHITE}else{color(p.character)});
+        let d=p.facing.vector();draw_circle(p.pos.x+d.x*10.,p.pos.y-6.-bob+d.y*10.,4.,WHITE);
+    }
     set_default_camera();
     let fs=(h*0.037).clamp(12.,30.);let pad=fs*0.6;let bw=(w*0.24).max(80.);
     draw_text(&format!("{} | HP {:.0}/{:.0}",p.character.spec().name,p.hp,p.max_hp),pad,pad+fs,fs*0.8,WHITE);
@@ -147,6 +151,7 @@ fn numbered_choice()->Option<usize>{
 }
 #[macroquad::main(config)]
 async fn main(){
+    let art=CharacterArt::load();
     let mut run:Option<Game>=None;let mut seed=0u64;let mut accumulator=0.;let mut joystick=None;
     let mut dash_pending=false;let mut ult_pending=false;
     let settings = settings_path::controls_path();
@@ -179,7 +184,7 @@ async fn main(){
             next_frame().await;continue;
         }
         if run.is_none(){
-            draw_select();control_editor::draw_entry();
+            draw_select(&art);control_editor::draw_entry();
             let pick=number.or_else(||click.and_then(|p|character_rects().iter().position(|r|r.contains(p))));
             if let Some(i)=pick.filter(|i|*i<CHARACTERS.len()){
                 seed=seed.wrapping_add(1);run=Some(Game::new(seed,CHARACTERS[i]));
@@ -196,18 +201,18 @@ async fn main(){
                             g.tick(Input{movement:input.movement,dash:dash_pending,ultimate:ult_pending});
                             dash_pending=false;ult_pending=false;accumulator-=STEP;
                         }
-                        render(g,c,input);
+                        render(g,c,input,&art);
                         if g.phase==Phase::Playing{control_editor::draw_entry();}
                         if g.phase==Phase::Upgrade{draw_upgrades(g);accumulator=0.;joystick=None;}
                         else if matches!(g.phase,Phase::Victory|Phase::Defeat){draw_end(g);}
                     }
                     Phase::Upgrade=>{
-                        render(g,c,Input::default());draw_upgrades(g);
+                        render(g,c,Input::default(),&art);draw_upgrades(g);
                         let choice=number.or_else(||click.and_then(|p|upgrade_rects().iter().position(|r|r.contains(p))));
                         if let Some(i)=choice{g.choose(i);}accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
                     }
                     Phase::Defeat|Phase::Victory=>{
-                        render(g,c,Input::default());draw_end(g);
+                        render(g,c,Input::default(),&art);draw_end(g);
                         back=click.is_some()||is_key_pressed(KeyCode::R);
                     }
                 }

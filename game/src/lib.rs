@@ -374,3 +374,6 @@ impl Game{
 mod tests;
 
 pub mod control_layout;
+
+// Pure, deterministic mapping for the original sprite sheets.
+pub mod character_frames;

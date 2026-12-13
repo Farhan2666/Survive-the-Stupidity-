@@ -5,6 +5,7 @@ on:
     paths:
       - 'game/**'
       - 'tools/index_assets.py'
+      - 'tools/prepare_character_assets.py'
       - 'assets/manifest.json'
       - 'assets/archives/**'
       - '.github/workflows/sts-android.yml'
@@ -195,4 +196,4 @@ jobs:
           gh release create "$tag" dist/*.apk dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease \
             --title "STS Android v0.3.0 Roguelite Core (build $GITHUB_RUN_NUMBER)" \
-            --notes "Diagnostic alpha with debug shapes. Automated Rust tests and APK checks passed. Physical device performance is not yet verified. A stable signing certificate is required for in-place upgrades."
+            --notes "Alpha with original portraits and two animated player characters; remaining visuals are diagnostic. Automated Rust tests and APK checks passed. Physical device performance is not yet verified. A stable signing certificate is required for in-place upgrades."
