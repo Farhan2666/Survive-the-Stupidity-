@@ -7,3 +7,6 @@
 
 ## Asset division parallel checkpoint
 Check avatar-motion-polish-02 CI and new atlas artifact, then test actual Android movement and idle transition; preserve Gemoy/Lurus. Remaining cast/ultimate/hit/death and companions pending.
+
+## Asset division / shared-vfx-open-arena-01
+- Restore new asset packs and integrate VFX / open arena V2 separately. Preserve current gameplay; test eight-direction movement, dash, spawn pacing and actual Android rendering.

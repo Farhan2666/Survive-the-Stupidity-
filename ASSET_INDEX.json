@@ -168,5 +168,28 @@
     ],
     "runtime_changed": true,
     "generator": "tools/avatar_rework_polish.py"
+  },
+  "new_asset_packs": {
+    "manifest": "assets/new_asset_packs.json",
+    "status": "archived only; runtime integration pending",
+    "vfx": {
+      "sheets": 12,
+      "unique_frames": 216
+    },
+    "environment_v1": {
+      "sprites": 95,
+      "tiles": 80
+    },
+    "open_arena_v2": {
+      "assets": 211,
+      "preferred_size": [
+        5200,
+        3600
+      ],
+      "native_size": [
+        2600,
+        1800
+      ]
+    }
   }
 }

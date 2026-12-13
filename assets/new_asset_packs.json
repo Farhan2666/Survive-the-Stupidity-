@@ -1,0 +1,91 @@
+[
+  {
+    "name": "STS_Environment_Asset_Pack_v1.zip",
+    "bytes": 4107166,
+    "sha256": "2960fd53325070e73bbd715820d959b48adb91a2ebabf108b9b03857211ee57a",
+    "zip_entries": 184,
+    "files": [
+      {
+        "path": "assets/archives/STS_Environment_Asset_Pack_v1.zip.part01",
+        "bytes": 900000,
+        "git_blob_sha": "8fdf4f06315859300c906350592fd92d38464e69"
+      },
+      {
+        "path": "assets/archives/STS_Environment_Asset_Pack_v1.zip.part02",
+        "bytes": 900000,
+        "git_blob_sha": "4fe5fdbd751319115f5e3074b35ae44a62d9daf4"
+      },
+      {
+        "path": "assets/archives/STS_Environment_Asset_Pack_v1.zip.part03",
+        "bytes": 900000,
+        "git_blob_sha": "f21f10ac3c07f6f5496d1aa2aae1163487538508"
+      },
+      {
+        "path": "assets/archives/STS_Environment_Asset_Pack_v1.zip.part04",
+        "bytes": 900000,
+        "git_blob_sha": "a0508a3548389cc4a50c655452a35dada019a7b9"
+      },
+      {
+        "path": "assets/archives/STS_Environment_Asset_Pack_v1.zip.part05",
+        "bytes": 507166,
+        "git_blob_sha": "0198143210d1db778378c79a1cb937d3737ff7a0"
+      }
+    ]
+  },
+  {
+    "name": "STS_Open_Arena_Asset_Pack_v2.zip",
+    "bytes": 6204077,
+    "sha256": "b3598ee1f396272a435cb904240112f20d5077337b1d4d3711ba535ce390c1ce",
+    "zip_entries": 226,
+    "files": [
+      {
+        "path": "assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part01",
+        "bytes": 900000,
+        "git_blob_sha": "24024a1ae3244b562bdf9993c02cb1cc6b86054c"
+      },
+      {
+        "path": "assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part02",
+        "bytes": 900000,
+        "git_blob_sha": "20b2e5890634f588bc7316a1a98162923041692a"
+      },
+      {
+        "path": "assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part03",
+        "bytes": 900000,
+        "git_blob_sha": "02e5e38fb923dcddd70860551d85b4242c07f7de"
+      },
+      {
+        "path": "assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part04",
+        "bytes": 900000,
+        "git_blob_sha": "a47d9eaf6b868ce84f0b983715dff8de840257d9"
+      },
+      {
+        "path": "assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part05",
+        "bytes": 900000,
+        "git_blob_sha": "d6b9f0f0b33fc6ce566effa32f38f5c87c526997"
+      },
+      {
+        "path": "assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part06",
+        "bytes": 900000,
+        "git_blob_sha": "05b432dd21607fb39b775b042b0a3e7c69f0b82f"
+      },
+      {
+        "path": "assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part07",
+        "bytes": 804077,
+        "git_blob_sha": "916a14c6e8cab7e2c12f601ac1b850c9d8a190c4"
+      }
+    ]
+  },
+  {
+    "name": "STS_Shared_Skill_VFX_v1.zip",
+    "bytes": 926575,
+    "sha256": "55a95ffd9616553065c88ab6bf1dbff7ef497778439dc759e39e6712560a2278",
+    "zip_entries": 242,
+    "files": [
+      {
+        "path": "assets/archives/STS_Shared_Skill_VFX_v1.zip",
+        "bytes": 926575,
+        "git_blob_sha": "23ff4fcfe50215c1bce4102d829d268e63859eca"
+      }
+    ]
+  }
+]

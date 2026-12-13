@@ -1,3 +1,6 @@
+## Asset division / shared-vfx-open-arena-01
+- Archived Shared Skill VFX V1, Environment V1 and Open Arena V2; 216 unique VFX frames, 175 V1 assets, 211 V2 assets. Reconstruct and verify with `python tools/restore_new_asset_packs.py --output restored_assets`. Asset-only delivery; runtime integration, collision, XL pacing, visual and Android QA pending.
+
 # v0.5.5-alpha / android-install-security-01
 - Modernized sideload target API 29 to 34 and retained package ID/ABI/min SDK. Added explicit non-debuggable/no-cleartext application attributes, zero-permission and component policy, v2/v3 signing checks and provenance reports. Restricted public release to persistent signing; labeled ephemeral development artifacts internal-only. CI and device verification pending; no gameplay or art changes.
 
