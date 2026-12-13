@@ -1,0 +1,28 @@
+[package]
+name = "survive-the-stupidity"
+version = "0.1.0"
+edition = "2021"
+description = "Survive the Stupidity - native Rust gameplay foundation"
+
+[features]
+default = ["client"]
+client = ["dep:macroquad"]
+
+[dependencies]
+macroquad = { version = "=0.4.16", optional = true }
+
+[[bin]]
+name = "sts"
+path = "src/main.rs"
+required-features = ["client"]
+
+[package.metadata.android]
+package_name = "com.sts.survivethestupidity"
+label = "Survive the Stupidity"
+build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
+min_sdk_version = 23
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
