@@ -1,3 +1,8 @@
+# v0.5.5-alpha / android-install-security-01
+- Target API 34 (compile 35, min 23), explicit non-debuggable and no-cleartext manifest; no gameplay or art changes.
+- Added zero-permission and final manifest validation, v2/v3 signature checks and explicit stable vs ephemeral build provenance. Main requires the owner-controlled permanent STS key; internal dev artifacts remain separately labeled.
+- Prior successful CI 49092859831 confirmed ephemeral signing. Root cause of Play Protect block not confirmed; new CI, owner key provisioning and physical install with Play Protect on remain pending.
+
 # v0.5.4-alpha / survivors-ui-01
 Branch dev/roguelite-core; main unchanged.
 - Previous v0.5.4 Android CI run 49092859831 succeeded. Rear walk drafts still need device/visual review; no character asset changes here.

@@ -1,3 +1,6 @@
+# v0.5.5-alpha / android-install-security-01
+- Modernized sideload target API 29 to 34 and retained package ID/ABI/min SDK. Added explicit non-debuggable/no-cleartext application attributes, zero-permission and component policy, v2/v3 signing checks and provenance reports. Restricted public release to persistent signing; labeled ephemeral development artifacts internal-only. CI and device verification pending; no gameplay or art changes.
+
 # Avatar-motion-polish-02
 - Integrated polished 15-frame directional walk generation with exact pixel QA and matching renderer counts. Golden assets unchanged. Android CI and physical device review pending.
 

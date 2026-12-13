@@ -102,6 +102,8 @@ jobs:
   android:
     name: Build and verify native Android APK
     needs: gameplay
+    outputs:
+      signing_mode: ${{ steps.sign.outputs.mode }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -144,6 +146,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y pkg-config libssl-dev libcurl4-openssl-dev cmake zip
           cargo install --locked --git https://github.com/hoklims/cargo-quad-apk --rev bdb61325ce1aecf09ed8969690f53c86c846c118 cargo-quad-apk
+      - name: Test Android manifest security policy
+        run: python3 game/tools/check_android_manifest.py --self-test
       - name: Build native ARM binaries with Macroquad
         working-directory: game
         run: |
@@ -153,6 +157,7 @@ jobs:
           cargo quad-apk build --release --bin sts --locked --nosign
           test -s target/android-artifacts/release/apk/sts.apk
       - name: Align, sign and verify APK
+        id: sign
         env:
           STS_KEYSTORE_B64: ${{ secrets.STS_KEYSTORE_B64 }}
           STS_STORE_PASSWORD: ${{ secrets.STS_STORE_PASSWORD }}
@@ -167,7 +172,6 @@ jobs:
           test -s "$unsigned"
           mkdir -p dist
           aligned="$RUNNER_TEMP/sts-aligned.apk"
-          apk=dist/Survive-the-Stupidity-v0.5.4-Android-Alpha.apk
           "$tools/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
           umask 077
           key="$RUNNER_TEMP/sts-test-signing.jks"
@@ -177,8 +181,20 @@ jobs:
             : "${STS_KEY_ALIAS:?Missing key alias}"
             : "${STS_KEY_PASSWORD:?Missing key password}"
             printf '%s' "$STS_KEYSTORE_B64" | base64 --decode > "$key"
+            mode=stable
+            apk=dist/Survive-the-Stupidity-v0.5.5-Android-Alpha.apk
           else
-            echo "::warning::Ephemeral test signing key; reinstall may be required for subsequent builds."
+            if [ -n "${STS_STORE_PASSWORD:-}${STS_KEY_ALIAS:-}${STS_KEY_PASSWORD:-}" ]; then
+              echo "::error::Incomplete STS signing secrets; refusing a silent signing-key change."
+              exit 1
+            fi
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error::Main builds require the dedicated persistent STS signing key. See game/BUILD_ANDROID.md."
+              exit 1
+            fi
+            mode=ephemeral
+            apk=dist/Survive-the-Stupidity-v0.5.5-INTERNAL-TEST.apk
+            echo "::warning::Internal test APK only: ephemeral signing key; do not distribute as a release."
             export STS_STORE_PASSWORD=android STS_KEY_PASSWORD=android STS_KEY_ALIAS=androiddebugkey
             keytool -genkeypair -keystore "$key" -storetype JKS -alias "$STS_KEY_ALIAS" \
               -storepass:env STS_STORE_PASSWORD -keypass:env STS_KEY_PASSWORD \
@@ -187,24 +203,32 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$STS_KEY_ALIAS" \
             --ks-pass env:STS_STORE_PASSWORD --key-pass env:STS_KEY_PASSWORD --out "$apk" "$aligned"
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee dist/signature.txt
+          grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" dist/signature.txt
+          grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" dist/signature.txt
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" | tee dist/badging.txt
-          grep -F "package: name='com.sts.survivethestupidity'" dist/badging.txt
-          grep -F "sdkVersion:'23'" dist/badging.txt
+          grep -F "package: name='com.sts.survivethestupidity' versionCode='12' versionName='0.5.5-alpha'" dist/badging.txt
+          grep -Fx "sdkVersion:'23'" dist/badging.txt
+          grep -Fx "targetSdkVersion:'34'" dist/badging.txt
           grep -F "launchable-activity:" dist/badging.txt
+          "$tools/aapt" dump permissions "$apk" | tee dist/permissions.txt
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > dist/manifest.txt
+          python3 game/tools/check_android_manifest.py dist/badging.txt dist/permissions.txt dist/manifest.txt
           python3 game/tools/verify_apk.py "$apk"
+          printf 'signing_mode=%s\ncommit=%s\n' "$mode" "$GITHUB_SHA" > dist/build-identity.txt
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
           chmod 644 dist/*
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
-          name: STS-Android-Alpha-APK
+          name: ${{ steps.sign.outputs.mode == 'stable' && 'STS-Android-Alpha-APK' || 'STS-Android-INTERNAL-TEST-APK' }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
 
   publish:
     name: Publish verified testing prerelease
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.android.outputs.signing_mode == 'stable'
     needs: [gameplay, android]
     runs-on: ubuntu-24.04
     permissions:
@@ -220,8 +244,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="android-v0.5.4-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="android-v0.5.5-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" dist/*.apk dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease \
-            --title "STS Android v0.5.1 Roguelite Core (build $GITHUB_RUN_NUMBER)" \
-            --notes "Alpha with original character, enemy, boss, prop, VFX and UI art; two fully directional characters and three static avatars; original BGM and event-driven SFX. Automated Rust tests and APK checks passed. Physical device performance is not yet verified. A stable signing certificate is required for in-place upgrades."
+            --title "STS Android v0.5.5 Alpha (build $GITHUB_RUN_NUMBER)" \
+            --notes "Native alpha targeting API 34. Automated Rust, manifest, permission, signing and APK payload checks passed; persistent owner signing key required. Play Protect and physical device acceptance are not established by CI."
