@@ -52,11 +52,11 @@ impl Character{
     // provisional prototype values, not an asserted reconstruction of lost design notes.
     pub fn spec(self)->CharacterSpec{
         match self{
-            Self::PakGemoy=>CharacterSpec{name:"Pak Gemoy",style:Style::Pulse,weapon:"Pulse",ultimate:"Mega Pulse",hp:115.,speed:165.,damage:24.,interval:0.85,range:105.},
-            Self::PakLurus=>CharacterSpec{name:"Pak Lurus",style:Style::Beam,weapon:"Beam",ultimate:"Overdrive Beam",hp:95.,speed:175.,damage:32.,interval:0.70,range:240.},
-            Self::MasPisang=>CharacterSpec{name:"Mas Pisang",style:Style::Volley,weapon:"Volley",ultimate:"Meme Barrage",hp:90.,speed:190.,damage:19.,interval:0.55,range:225.},
-            Self::BangMigas=>CharacterSpec{name:"Bang Migas",style:Style::Orbit,weapon:"Orbit",ultimate:"Energy Storm",hp:105.,speed:170.,damage:15.,interval:0.42,range:125.},
-            Self::SiTraktor=>CharacterSpec{name:"Si Traktor",style:Style::Ram,weapon:"Ram",ultimate:"Titan Charge",hp:130.,speed:155.,damage:38.,interval:1.05,range:145.},
+            Self::PakGemoy=>CharacterSpec{name:"Pak Gemoy",style:Style::Pulse,weapon:"Lempar Sawit",ultimate:"Hujan Sawit Nasional",hp:115.,speed:165.,damage:24.,interval:0.85,range:235.},
+            Self::PakLurus=>CharacterSpec{name:"Pak Lurus",style:Style::Beam,weapon:"Lempar Ijazah",ultimate:"Unlimited Ijazah Works",hp:95.,speed:175.,damage:32.,interval:0.70,range:240.},
+            Self::MasPisang=>CharacterSpec{name:"Mas Pisang",style:Style::Volley,weapon:"Pisang Boomerang",ultimate:"Mio Turbo Multiverse",hp:90.,speed:190.,damage:19.,interval:0.55,range:225.},
+            Self::BangMigas=>CharacterSpec{name:"Bang Migas",style:Style::Orbit,weapon:"Semburan Minyak",ultimate:"Tsunami Minyak",hp:105.,speed:170.,damage:15.,interval:0.62,range:190.},
+            Self::SiTraktor=>CharacterSpec{name:"Si Traktor",style:Style::Ram,weapon:"Mini Pisang",ultimate:"Pisang Gatling",hp:130.,speed:155.,damage:38.,interval:1.05,range:260.},
         }
     }
 }
@@ -65,18 +65,20 @@ pub struct Input{pub movement:V,pub dash:bool,pub ultimate:bool}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Phase{Playing,Upgrade,Defeat,Victory}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum Upgrade{Weapon,Aura,Power,Haste,Vitality,Magnet,Speed,Recovery,BonusDamage,BonusHealth}
+pub enum Upgrade{Weapon,Aura,Meteor,Orbit,Chain,Drone,Power,Haste,Vitality,Magnet,Speed,Area,Recovery,BonusDamage,BonusHealth}
 impl Upgrade{
-    pub fn name(self)->&'static str{match self{Self::Weapon=>"Main weapon",Self::Aura=>"Meme aura",Self::Power=>"Power",Self::Haste=>"Haste",Self::Vitality=>"Vitality",Self::Magnet=>"XP magnet",Self::Speed=>"Agility",Self::Recovery=>"Recovery",Self::BonusDamage=>"Overcharge",Self::BonusHealth=>"Resilience"}}
-    pub fn description(self)->&'static str{match self{Self::Weapon=>"Increase weapon rank",Self::Aura=>"Unlock / improve automatic aura",Self::Power=>"+12% base damage per rank",Self::Haste=>"Faster auto attacks",Self::Vitality=>"+12 max HP and heal 12",Self::Magnet=>"Increase XP pickup radius",Self::Speed=>"+7 movement speed",Self::Recovery=>"Restore 30 HP",Self::BonusDamage=>"+3 weapon damage",Self::BonusHealth=>"+6 max HP and heal 6"}}
+    pub fn name(self)->&'static str{match self{Self::Weapon=>"Main weapon",Self::Aura=>"Meme aura",Self::Meteor=>"Meteor Janji",Self::Orbit=>"Benteng Meme",Self::Chain=>"Petir Rakyat",Self::Drone=>"Drone Pengawas",Self::Power=>"Power",Self::Haste=>"Haste",Self::Vitality=>"Vitality",Self::Magnet=>"XP magnet",Self::Speed=>"Agility",Self::Area=>"Expansion",Self::Recovery=>"Recovery",Self::BonusDamage=>"Overcharge",Self::BonusHealth=>"Resilience"}}
+    pub fn description(self)->&'static str{match self{Self::Weapon=>"More projectiles, damage or helpers",Self::Aura=>"Automatic nearby damage",Self::Meteor=>"Delayed targeted falling strike",Self::Orbit=>"Orbiting blades hit on contact",Self::Chain=>"Lightning jumps between enemies",Self::Drone=>"Autonomous projectile support",Self::Power=>"+12% base damage per rank",Self::Haste=>"Faster auto attacks",Self::Vitality=>"+12 max HP and heal 12",Self::Magnet=>"Increase XP pickup radius",Self::Speed=>"+7 movement speed",Self::Area=>"+8% area radius per rank",Self::Recovery=>"Restore 30 HP",Self::BonusDamage=>"+3 weapon damage",Self::BonusHealth=>"+6 max HP and heal 6"}}
 }
-const RANKED:[Upgrade;7]=[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power,Upgrade::Haste,Upgrade::Vitality,Upgrade::Magnet,Upgrade::Speed];
+const RANKED:[Upgrade;12]=[Upgrade::Weapon,Upgrade::Aura,Upgrade::Meteor,Upgrade::Orbit,Upgrade::Chain,Upgrade::Drone,Upgrade::Power,Upgrade::Haste,Upgrade::Vitality,Upgrade::Magnet,Upgrade::Speed,Upgrade::Area];
 const FALLBACK:[Upgrade;3]=[Upgrade::Recovery,Upgrade::BonusDamage,Upgrade::BonusHealth];
 #[derive(Clone,Debug)]
-pub struct Build{pub weapon:u8,pub aura:u8,pub power:u8,pub haste:u8,pub vitality:u8,pub magnet:u8,pub speed:u8,pub evolved:bool,pub bonus_damage:f32}
-impl Default for Build{fn default()->Self{Self{weapon:1,aura:0,power:0,haste:0,vitality:0,magnet:0,speed:0,evolved:false,bonus_damage:0.}}}
+pub struct Build{pub weapon:u8,pub aura:u8,pub meteor:u8,pub orbit:u8,pub chain:u8,pub drone:u8,pub power:u8,pub haste:u8,pub vitality:u8,pub magnet:u8,pub speed:u8,pub area:u8,pub evolved:bool,pub bonus_damage:f32}
+impl Default for Build{fn default()->Self{Self{weapon:1,aura:0,meteor:0,orbit:0,chain:0,drone:0,power:0,haste:0,vitality:0,magnet:0,speed:0,area:0,evolved:false,bonus_damage:0.}}}
 impl Build{
-    pub fn rank(&self,u:Upgrade)->u8{match u{Upgrade::Weapon=>self.weapon,Upgrade::Aura=>self.aura,Upgrade::Power=>self.power,Upgrade::Haste=>self.haste,Upgrade::Vitality=>self.vitality,Upgrade::Magnet=>self.magnet,Upgrade::Speed=>self.speed,_=>0}}
+    pub fn rank(&self,u:Upgrade)->u8{match u{Upgrade::Weapon=>self.weapon,Upgrade::Aura=>self.aura,Upgrade::Meteor=>self.meteor,Upgrade::Orbit=>self.orbit,Upgrade::Chain=>self.chain,Upgrade::Drone=>self.drone,Upgrade::Power=>self.power,Upgrade::Haste=>self.haste,Upgrade::Vitality=>self.vitality,Upgrade::Magnet=>self.magnet,Upgrade::Speed=>self.speed,Upgrade::Area=>self.area,_=>0}}
+    pub fn area_scale(&self)->f32{1.+self.area as f32*0.08}
+    pub fn extra_evolved(&self,u:Upgrade)->bool{match u{Upgrade::Meteor=>self.meteor>=5&&self.area>=3,Upgrade::Orbit=>self.orbit>=5&&self.speed>=3,Upgrade::Chain=>self.chain>=5&&self.power>=3,Upgrade::Drone=>self.drone>=5&&self.haste>=3,_=>false}}
 }
 #[derive(Clone,Debug)]
 pub struct Player{
@@ -115,12 +117,12 @@ impl BossAttack {
 }
 #[derive(Clone,Debug)]
 pub struct Enemy{pub pos:V,pub kind:Kind,pub hp:f32,pub max_hp:f32,pub windup:f32,pub aim:V,
-    pub attack:BossAttack,pub attack_origin:V, tier:u8, attack_turn:u8,attack_cd:f32}
+    pub attack:BossAttack,pub attack_origin:V, tier:u8, attack_turn:u8,attack_cd:f32,id:u64}
 impl Enemy{
     fn new(pos:V,kind:Kind,seconds:u32)->Self{
         let hp=kind.hp()*(1.+seconds as f32/700.);
         let tier=if kind==Kind::FinalBoss{4}else{(seconds/300).clamp(1,3) as u8};
-        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack:BossAttack::Target,attack_origin:pos,tier,attack_turn:0,attack_cd:2.}
+        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack:BossAttack::Target,attack_origin:pos,tier,attack_turn:0,attack_cd:2.,id:0}
     }
     pub fn boss_name(&self)->&'static str {match self.tier{1=>"Meme Enforcer",2=>"Absurdia Warden",3=>"Chaos Minister",_=>"The Ultimate Stupidity"}}
     pub fn hazard_radius(&self)->f32{
@@ -168,6 +170,7 @@ pub struct Cues {
     pub fire:bool, pub hit:bool, pub hurt:bool, pub xp:bool,
     pub dash:bool, pub ultimate:bool, pub boss:bool, pub level:bool,
     pub victory:bool, pub defeat:bool,
+    pub combat_fire:u16,pub combat_impact:u16,
 }
 #[derive(Clone,Debug)]
 pub struct Game{
@@ -175,6 +178,7 @@ pub struct Game{
     pub phase:Phase,pub ticks:u32,pub kills:u32,pub offers:[Upgrade;3],
     pub stupidity:f32,pub event:Option<MemeEvent>,pub event_left:f32,pub final_defeated:bool,
     pub cues:Cues,
+    pub combat:combat::Combat,
     rng:u64,spawn_cd:f32,boss_mask:u8
 }
 impl Game{
@@ -182,7 +186,7 @@ impl Game{
         player:Player::new(character),enemies:Vec::with_capacity(ENEMY_CAP),
         gems:Vec::with_capacity(GEM_CAP),effects:Vec::with_capacity(EFFECT_CAP),
         phase:Phase::Playing,ticks:0,kills:0,offers:[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power],
-        stupidity:0.,event:None,event_left:0.,final_defeated:false,cues:Cues::default(),rng:seed.max(1),spawn_cd:0.1,boss_mask:0
+        stupidity:0.,event:None,event_left:0.,final_defeated:false,cues:Cues::default(),combat:combat::Combat::default(),rng:seed.max(1),spawn_cd:0.1,boss_mask:0
     }}
     pub fn seconds(&self)->u32{self.ticks/TICKS_PER_SECOND}
     fn random(&mut self)->f32{self.rng^=self.rng<<13;self.rng^=self.rng>>7;self.rng^=self.rng<<17;((self.rng>>40) as u32)as f32/16777216.}
@@ -192,68 +196,6 @@ impl Game{
     }
     fn hit_area(&mut self,center:V,radius:f32,damage:f32){
         for e in &mut self.enemies{if e.hp>0.&&(e.pos-center).length_sq()<=(radius+e.kind.radius()).powi(2){e.hp-=damage;self.cues.hit=true;}}
-    }
-    fn hit_beam(&mut self,origin:V,dir:V,length:f32,width:f32,damage:f32){
-        for e in &mut self.enemies{
-            if e.hp<=0.{continue;}
-            let d=e.pos-origin;let t=d.dot(dir);
-            if t>=0.&&t<=length+e.kind.radius()&&(d-dir*t).len()<=width+e.kind.radius(){e.hp-=damage;self.cues.hit=true;}
-        }
-    }
-    fn nearest(&self,range:f32)->Option<usize>{
-        let pos=self.player.pos;
-        self.enemies.iter().enumerate().filter(|(_,e)|e.hp>0.&&(e.pos-pos).length_sq()<=(range+e.kind.radius()).powi(2))
-            .min_by(|(_,a),(_,b)|(a.pos-pos).length_sq().total_cmp(&(b.pos-pos).length_sq())).map(|(i,_)|i)
-    }
-    fn auto_attack(&mut self){
-        if self.player.attack_cd>0.{return;}
-        let range=self.player.range();
-        let Some(i)=self.nearest(range)else{return;};
-        let origin=self.player.pos;let target=self.enemies[i].pos;
-        let dir=(target-origin).unit();let dmg=self.player.damage();let evolved=self.player.build.evolved;
-        let style=self.player.character.spec().style;
-        self.cues.fire=true;
-        self.player.attack_cd=self.player.interval()*if self.event==Some(MemeEvent::AttackFrenzy){0.65}else{1.};
-        match style{
-            Style::Pulse|Style::Orbit=>{
-                self.hit_area(origin,range,dmg);self.fx(origin,origin,range,false);
-            }
-            Style::Beam=>{
-                let direction=if dir.len()>0.{dir}else{self.player.facing.vector()};
-                self.hit_beam(origin,direction,range,if evolved{33.}else{15.},dmg);
-                self.fx(origin,origin+direction*range,0.,false);
-            }
-            Style::Volley=>{
-                let mut hits:[Option<usize>;5]=[None;5];
-                let limit=if evolved{5}else{3};
-                for slot in 0..limit{
-                    let idx=self.enemies.iter().enumerate().filter(|(j,e)|e.hp>0.&&!hits.contains(&Some(*j))&&(e.pos-origin).length_sq()<=(range+e.kind.radius()).powi(2))
-                        .min_by(|(_,a),(_,b)|(a.pos-origin).length_sq().total_cmp(&(b.pos-origin).length_sq())).map(|(j,_)|j);
-                    let Some(j)=idx else{break};hits[slot]=Some(j);
-                    let to=self.enemies[j].pos;self.enemies[j].hp-=dmg;self.cues.hit=true;self.fx(origin,to,0.,false);
-                }
-            }
-            Style::Ram=>{
-                let center=origin+dir*range*0.55;
-                self.hit_area(center,range*0.62,dmg);self.fx(center,center,range*0.62,false);
-            }
-        }
-    }
-    fn ultimate(&mut self){
-        if self.player.ultimate_charge<99.99{return;}
-        self.cues.ultimate=true;
-        self.player.ultimate_charge=0.;
-        let origin=self.player.pos;let damage=self.player.damage();let style=self.player.character.spec().style;
-        match style{
-            Style::Pulse=>{self.hit_area(origin,290.,damage*4.);self.fx(origin,origin,290.,true);self.player.hp=(self.player.hp+15.).min(self.player.max_hp);}
-            Style::Beam=>{let dir=self.nearest(520.).map(|i|(self.enemies[i].pos-origin).unit()).filter(|v|v.len()>0.).unwrap_or(self.player.facing.vector());
-                self.hit_beam(origin,dir,520.,65.,damage*7.);self.fx(origin,origin+dir*520.,0.,true);}
-            Style::Volley=>{for e in &mut self.enemies{if (e.pos-origin).len()<=400.{e.hp-=damage*5.;self.cues.hit=true;}}
-                self.fx(origin,origin,400.,true);}
-            Style::Orbit=>{self.hit_area(origin,340.,damage*6.);self.fx(origin,origin,340.,true);self.player.invul=self.player.invul.max(1.5);}
-            Style::Ram=>{let center=origin+self.player.facing.vector()*145.;self.hit_area(center,235.,damage*5.);
-                self.fx(center,center,235.,true);self.player.dash_cd=0.;}
-        }
     }
     fn spawn_enemy(&mut self,kind:Kind)->bool{
         if self.enemies.len()>=ENEMY_CAP||(!kind.boss()&&self.enemies.len()>=ENEMY_CAP-4){return false;}
@@ -327,7 +269,7 @@ impl Game{
         if self.phase!=Phase::Upgrade||index>=3{return false;}
         let u=self.offers[index];let p=&mut self.player;let b=&mut p.build;
         match u{
-            Upgrade::Weapon=>b.weapon+=1,Upgrade::Aura=>b.aura+=1,Upgrade::Power=>b.power+=1,
+            Upgrade::Weapon=>b.weapon+=1,Upgrade::Aura=>b.aura+=1,Upgrade::Meteor=>b.meteor+=1,Upgrade::Orbit=>b.orbit+=1,Upgrade::Chain=>b.chain+=1,Upgrade::Drone=>b.drone+=1,Upgrade::Area=>b.area+=1,Upgrade::Power=>b.power+=1,
             Upgrade::Haste=>b.haste+=1,Upgrade::Magnet=>b.magnet+=1,Upgrade::Speed=>b.speed+=1,
             Upgrade::Vitality=>{b.vitality+=1;p.max_hp+=12.;p.hp=(p.hp+12.).min(p.max_hp);}
             Upgrade::Recovery=>p.hp=(p.hp+30.).min(p.max_hp),
@@ -406,10 +348,9 @@ impl Game{
         for fx in &mut self.effects{fx.ttl-=STEP;}
         self.effects.retain(|f|f.ttl>0.);
         self.spawn_tick();
-        if input.ultimate{self.ultimate();}
-        self.auto_attack();
+        self.combat_tick(input.ultimate);
         if self.player.build.aura>0&&self.player.aura_cd<=0.{
-            let rank=self.player.build.aura as f32;let origin=self.player.pos;let radius=60.+rank*18.;
+            let rank=self.player.build.aura as f32;let origin=self.player.pos;let radius=(60.+rank*18.)*self.player.build.area_scale();
             self.player.aura_cd=0.80;self.hit_area(origin,radius,7.+rank*6.);self.fx(origin,origin,radius,false);
         }
         self.reap();self.enemy_tick();self.collect();
@@ -427,6 +368,7 @@ pub mod control_layout;
 // Pure, deterministic mapping for the original sprite sheets.
 pub mod character_frames;
 pub mod profile;
+pub mod combat;
 #[cfg(feature="client")]
 pub mod view_camera;
 

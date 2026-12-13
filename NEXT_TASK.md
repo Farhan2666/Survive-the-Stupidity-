@@ -1,5 +1,4 @@
 # Next task
-1. Verify exact v0.4.2 CI, ARM APK and signature; test phone orientation, touch, audio, archive purchases across restart, boss attacks and FPS. Main unchanged until required QA.
-2. Finish genuine eight-direction walk sheets for Mas Pisang, Bang Migas and Si Traktor; Gemoy needs one more frame per direction. Add genuine enemy/boss walk/attack frames, tilesets and landmarks; never fabricate asset completion.
-3. Expand weapon projectiles and evolution recipes, add more actual boss visuals and balance. Extend unlockable character roster/outfits without taking existing five characters away.
-4. Polish game-style mobile HUD and upgrade cards; add modes after core device QA.
+1. Verify v0.5.0 CI and Android APK, fix failures; test actual device.
+2. Produce dedicated frame sheets and unique launch/impact audio per COMBAT_ASSETS.md, validate and integrate. No stand-in art claims.
+3. Polish multi-weapon HUD, expand combinations, complete directional character and boss art; balance on device before main.

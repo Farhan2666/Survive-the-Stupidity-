@@ -160,6 +160,7 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
         }else{world.enemy(&g.enemies[i],time,view);}
     }
     for f in &g.effects{world.effect(f,g.player.character.spec().style,view);}
+    world.combat(&g.combat,art,view);
     for e in &g.enemies{
         let r=e.kind.radius();
         if e.kind.boss(){bar(Rect::new(e.pos.x-r,e.pos.y-r-26.,r*2.,5.),e.hp/e.max_hp,RED);}
@@ -220,7 +221,7 @@ fn draw_upgrades(g:&Game,world:&WorldArt){
         if !line.is_empty(){center(&line,Rect::new(r.x,y,r.w,size*1.3),size,LIGHTGRAY);}
         center(&format!("Choose {}",i+1),Rect::new(r.x,r.y+r.h*0.81,r.w,r.h*0.12),fs*0.75,GOLD);
     }
-    center("Weapon rank 5 + Aura rank 3 = evolution",Rect::new(0.,h*0.76,w,h*0.08),fs*0.8,LIGHTGRAY);
+    center("Main 5 + Aura 3 | Meteor + Area | Orbit + Speed | Chain + Power | Drone + Haste",Rect::new(0.,h*0.76,w,h*0.08),fs*0.8,LIGHTGRAY);
 }
 fn draw_end(g:&Game,world:&WorldArt,reward:Option<Reward>,saved:bool){
     let w=screen_width();let h=screen_height();let fs=(h*0.041).clamp(14.,30.);

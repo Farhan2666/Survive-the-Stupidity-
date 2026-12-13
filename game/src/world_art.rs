@@ -1,5 +1,7 @@
 //! Real archived world art. Textures uploaded once; no per-frame asset IO.
 use macroquad::prelude::*;
+use survive_the_stupidity::combat::{Art,Combat};
+use crate::character_art::CharacterArt;
 use survive_the_stupidity::{Character,Enemy,Effect,Kind,Style,WIDTH,HEIGHT};
 
 macro_rules! original {
@@ -143,9 +145,21 @@ impl WorldArt {
             sprite(&self.effects[i],p,if f.ultimate{68.}else{34.},tint);
         }
     }
+    fn combat_tex(&self,a:Art)->&Texture2D{match a{Art::Palm=>&self.props[3],Art::Paper=>&self.weapons[1],Art::Banana|Art::Mini|Art::Bike=>&self.weapons[2],Art::Oil=>&self.effects[2],Art::Meteor=>&self.effects[3],Art::Blade=>&self.weapons[4],Art::Lightning=>&self.effects[1],Art::Drone=>&self.weapons[0]}}
+    fn moving_sprite(&self,a:Art,p:Vec2,size:f32,angle:f32){draw_texture_ex(self.combat_tex(a),p.x-size/2.,p.y-size/2.,WHITE,DrawTextureParams{dest_size:Some(vec2(size,size)),rotation:angle,..Default::default()});}
+    // Interim verified art; dedicated frame sheets remain a production task.
+    pub fn combat(&self,c:&Combat,art:&CharacterArt,view:Rect){
+        for z in &c.zones{let p=vec2(z.pos.x,z.pos.y);if !visible(p,view,z.radius+140.){continue;}
+            if z.age<z.delay{let t=z.age/z.delay.max(0.01);self.moving_sprite(z.art,p-vec2(0.,140.*(1.-t)),64.,t*2.);}
+            else{sprite(&self.effects[if z.art==Art::Oil{2}else{3}],p,(z.radius*1.6).clamp(36.,240.),WHITE);}
+        }
+        for h in &c.helpers{let p=vec2(h.pos.x,h.pos.y);if !visible(p,view,50.){continue;}if h.art==Art::Mini{art.portrait(Character::MasPisang,p,38.);}else{self.moving_sprite(h.art,p,42.,h.angle);}}
+        for s in &c.shots{let p=vec2(s.pos.x,s.pos.y);if !visible(p,view,80.){continue;}let size=match s.art{Art::Palm=>72.,Art::Paper=>35.,Art::Banana=>40.,Art::Oil=>42.,Art::Bike=>60.,_=>25.};let height=if s.art==Art::Palm{(s.age*7.).sin().abs()*23.}else{8.};draw_ellipse(p.x,p.y+5.,size*0.28,6.,0.,Color::from_rgba(0,0,0,85));self.moving_sprite(s.art,p-vec2(0.,height),size,s.dir.y.atan2(s.dir.x)+s.age*8.);}
+        for f in &c.impacts{let p=vec2(f.pos.x,f.pos.y);if !visible(p,view,f.radius+60.){continue;}let tint=Color::new(1.,1.,1.,(f.ttl/f.life).clamp(0.,1.));if f.art==Art::Lightning{let from=vec2(f.from.x,f.from.y);let d=p-from;let n=(d.length()/20.).ceil().clamp(1.,30.) as usize;for i in 0..=n{self.moving_sprite(Art::Lightning,from+d*(i as f32/n as f32),28.,d.y.atan2(d.x));}}else{sprite(&self.effects[3],p,(f.radius*1.6).clamp(30.,160.),tint);}}
+    }
     pub fn weapon(&self,c:Character,p:Vec2,size:f32) {
         let i=match c{Character::PakGemoy=>0,Character::PakLurus=>1,Character::MasPisang=>2,Character::BangMigas=>3,Character::SiTraktor=>4};
-        sprite(&self.weapons[i],p,size,WHITE);
+        if c==Character::PakGemoy{sprite(&self.props[3],p,size,WHITE);}else{sprite(&self.weapons[i],p,size,WHITE);}
     }
     pub fn icon(&self,i:usize,p:Vec2,size:f32) {
         if let Some(tex)=self.icons.get(i){sprite(tex,p,size,WHITE);}

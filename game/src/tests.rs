@@ -16,7 +16,8 @@ fn advance(g:&mut Game,n:usize,input:Input){for _ in 0..n{g.tick(input);}}
     let mut g=game();let pos=g.player.pos+V::new(70.,0.);
     let mut e=Enemy::new(pos,Kind::Meme,0);e.hp=1.;g.enemies.push(e);
     g.tick(Input::default());
-    assert_eq!(g.kills,1);assert_eq!(g.player.xp,0);assert_eq!(g.gems.len(),1);assert_eq!(g.gems[0].value,3);
+    assert_eq!(g.kills,0);assert_eq!(g.combat.shots.len(),1);
+    advance(&mut g,15,Input::default());assert_eq!(g.kills,1);assert_eq!(g.player.xp+g.gems.iter().map(|g|g.value).sum::<u32>(),3);
 }
 #[test]fn pickup_gives_xp_and_opens_three_distinct_choices(){
     let mut g=game();g.add_gem(g.player.pos,15);g.tick(Input::default());
@@ -41,7 +42,7 @@ fn advance(g:&mut Game,n:usize,input:Input){for _ in 0..n{g.tick(input);}}
     assert!(g.choose(0));assert!(g.player.build.evolved);assert!(g.player.damage()>damage);
 }
 #[test]fn maxed_build_still_offers_three_choices(){
-    let mut g=game();g.player.build=Build{weapon:5,aura:5,power:5,haste:5,vitality:5,magnet:5,speed:5,evolved:true,bonus_damage:0.};
+    let mut g=game();g.player.build=Build{weapon:5,aura:5,meteor:5,orbit:5,chain:5,drone:5,power:5,haste:5,vitality:5,magnet:5,speed:5,area:5,evolved:true,bonus_damage:0.};
     g.player.xp=15;g.tick(Input::default());
     assert_eq!(g.phase,Phase::Upgrade);assert!(g.offers.iter().all(|u|FALLBACK.contains(u)));
     assert_ne!(g.offers[0],g.offers[1]);assert_ne!(g.offers[1],g.offers[2]);assert_ne!(g.offers[0],g.offers[2]);
@@ -56,7 +57,8 @@ fn advance(g:&mut Game,n:usize,input:Input){for _ in 0..n{g.tick(input);}}
     let mut g=game();let pos=g.player.pos+V::new(180.,0.);let mut e=Enemy::new(pos,Kind::Tank,0);e.hp=80.;g.enemies.push(e);
     g.tick(Input{ultimate:true,..Input::default()});assert_eq!(g.enemies.len(),1);
     g.player.ultimate_charge=100.;g.tick(Input{ultimate:true,..Input::default()});
-    assert_eq!(g.kills,1);assert!(g.player.ultimate_charge<5.);
+    assert!(g.cues.ultimate);assert_eq!(g.kills,0);
+    advance(&mut g,55,Input::default());assert!(g.kills>=1);assert!(g.player.ultimate_charge<5.);
 }
 #[test]fn stupidity_meter_triggers_and_expires(){
     let mut g=game();g.stupidity=100.;g.tick(Input::default());assert!(g.event.is_some());assert_eq!(g.stupidity,0.);
@@ -147,4 +149,35 @@ fn final_boss_has_enraged_attack_cooldown(){
     e.prepare_attack(p);let initial=e.attack_cd;
     e.hp=e.max_hp*0.4;e.prepare_attack(p+V::new(100.,0.));
     assert!(e.attack_cd<initial);assert_eq!(e.attack,BossAttack::Lane);
+}
+
+#[test]
+fn primary_weapons_create_real_objects(){
+ use crate::combat::Art;
+ for (ch,art) in [(Character::PakGemoy,Art::Palm),(Character::PakLurus,Art::Paper),(Character::MasPisang,Art::Banana),(Character::BangMigas,Art::Oil),(Character::SiTraktor,Art::Mini)]{
+  let mut g=Game::new(7,ch);let p=g.player.pos;g.enemies.push(Enemy::new(p+V::new(130.,0.),Kind::Tank,0));g.tick(Input::default());
+  assert!(g.combat.shots.iter().any(|s|s.art==art)||g.combat.helpers.iter().any(|h|h.art==art));assert_eq!(g.enemies[0].hp,g.enemies[0].max_hp);
+ }
+}
+#[test]
+fn piercing_and_boomerang_travel(){
+ let mut g=Game::new(9,Character::PakLurus);let p=g.player.pos;g.spawn_cd=100.;
+ for x in [85.,145.]{let mut e=Enemy::new(p+V::new(x,0.),Kind::Tank,0);e.hp=1000.;e.max_hp=1000.;g.enemies.push(e);}
+ g.tick(Input::default());g.player.attack_cd=100.;advance(&mut g,25,Input::default());assert!(g.enemies.iter().all(|e|(e.hp-968.).abs()<0.01));
+ let mut g=Game::new(9,Character::MasPisang);g.spawn_cd=100.;let p=g.player.pos;g.enemies.push(Enemy::new(p+V::new(200.,0.),Kind::Tank,0));g.tick(Input::default());g.player.attack_cd=100.;
+ advance(&mut g,36,Input::default());assert!(g.combat.shots.iter().any(|s|s.returning));advance(&mut g,100,Input::default());assert!(g.combat.shots.is_empty());
+}
+#[test]
+fn persistent_oil_and_pause(){
+ let mut g=Game::new(2,Character::BangMigas);g.spawn_cd=100.;let p=g.player.pos;g.enemies.push(Enemy::new(p+V::new(70.,0.),Kind::Tank,0));g.tick(Input::default());g.player.attack_cd=100.;
+ advance(&mut g,16,Input::default());assert!(!g.combat.zones.is_empty());let age=g.combat.zones[0].age;let hp=g.enemies[0].hp;g.phase=Phase::Upgrade;
+ advance(&mut g,30,Input::default());assert_eq!(g.combat.zones[0].age,age);g.phase=Phase::Playing;advance(&mut g,30,Input::default());assert!(g.enemies[0].hp<hp);
+}
+#[test]
+fn shared_weapons_coexist_and_evolve(){
+ use crate::combat::Art;
+ let mut g=game();g.spawn_cd=100.;let p=g.player.pos;g.enemies.push(Enemy::new(p+V::new(200.,0.),Kind::Tank,0));
+ let b=&mut g.player.build;b.meteor=5;b.area=3;b.orbit=5;b.speed=3;b.chain=5;b.power=3;b.drone=5;b.haste=3;
+ assert!([Upgrade::Meteor,Upgrade::Orbit,Upgrade::Chain,Upgrade::Drone].iter().all(|&u|b.extra_evolved(u)));
+ g.tick(Input::default());assert!(g.combat.zones.iter().any(|z|z.art==Art::Meteor));assert!(g.combat.helpers.iter().any(|h|h.art==Art::Blade));assert!(g.combat.helpers.iter().any(|h|h.art==Art::Drone));assert!(g.combat.impacts.iter().any(|i|i.art==Art::Lightning));
 }

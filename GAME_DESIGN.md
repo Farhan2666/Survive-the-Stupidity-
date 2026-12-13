@@ -27,3 +27,6 @@ These values are provisional tuning, not additional claims about agreed original
 Complete proper projectile animations, weapon catalogue and multiple evolution recipes, unique bosses and attacks,
 permanent profile/save, character unlocks, modes and full UI. Validate and attach the original 8-direction sprites
 and effects from the archive. Keep debug shapes separate from production art. No device FPS guarantee before testing.
+
+## v0.5.0 combat
+Lempar Sawit, fictional Lempar Ijazah, Pisang Boomerang, Semburan Minyak, Mini Pisang. Main plus aura, meteor, orbit, chain and drone; six passive tracks. Main evolution Weapon 5 + Aura 3; shared recipes Meteor + Expansion, Orbit + Agility, Chain + Power, Drone + Haste (5 + 3). See COMBAT_ASSETS.md.

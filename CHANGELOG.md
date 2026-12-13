@@ -1,3 +1,6 @@
+## v0.5.0-alpha / combat-objects-01
+- Themed projectile, persistent area, summon, orbit and chain mechanics. Four shared evolutions. Interim old art, new tests pending CI.
+
 ## v0.4.2-alpha / archive-boss-01 — 2026-12-13
 - Confirmed v0.4.1 CI and signed Android artifact.
 - Added three permanent talent tracks, six achievements, V1-to-V2 profile migration and touch archive UI.
