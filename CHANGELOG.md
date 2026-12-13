@@ -1,3 +1,5 @@
+- UI follow-up: fixed missing closing brace in control editor action helper after CI 49096516020 failed; no gameplay or asset changes. New CI pending.
+
 # v0.5.4-alpha / survivors-ui-01
 - Confirmed previous Android CI 49092859831 passed.
 - Reworked roster, HUD, level-up, end screen and shared UI chrome; 12 ranked build slots with original combat sprites and distinct passive pictograms. Added pause/resume; moved sound and control editing to pause. Preserved core simulation and touch geometry.

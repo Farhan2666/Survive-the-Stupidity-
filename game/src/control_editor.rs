@@ -16,7 +16,7 @@ impl Controls {
     }
 }
 fn label(s:&str,r:Rect,size:f32,col:Color){crate::ui::center(s,r,size,col);}
-fn action(r:Rect,s:&str,selected:bool){crate::ui::action(r,s,if selected{crate::ui::BRASS}else{crate::ui::MUTED});
+fn action(r:Rect,s:&str,selected:bool){crate::ui::action(r,s,if selected{crate::ui::BRASS}else{crate::ui::MUTED});}
 pub fn entry_rect()->Rect {
     let w=screen_width();let h=screen_height();
     Rect::new(w*0.42,h*0.155,w*0.16,h*0.07)
