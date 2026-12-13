@@ -189,7 +189,10 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
         let e=&g.enemies[i];e.pos.y+e.kind.radius()*0.55
     };
     order[..=count].sort_unstable_by(|a,b|depth(*a).total_cmp(&depth(*b)).then(a.cmp(b)));
+    let mut scenery=0;
+    let player_feet=vec2(p.pos.x,p.pos.y+12.);
     for &i in &order[..=count]{
+        world.arena_until(view,player_feet,&mut scenery,depth(i));
         if i==count{
             draw_ellipse(p.pos.x,p.pos.y+12.,16.,7.,0.,Color::from_rgba(5,9,13,130));
             if p.build.aura>0{world.aura(vec2(p.pos.x,p.pos.y+12.),time,false);}
@@ -197,6 +200,7 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
             if p.build.aura>0{world.aura(vec2(p.pos.x,p.pos.y+12.),time,true);}
         }else{world.enemy(&g.enemies[i],time,view);}
     }
+    world.arena_until(view,player_feet,&mut scenery,f32::INFINITY);
     for f in &g.effects{world.effect(f,g.player.character.spec().style,view);}
     world.combat(&g.combat,art,view);
     for e in &g.enemies{

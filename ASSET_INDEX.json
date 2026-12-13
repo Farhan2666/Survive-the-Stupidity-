@@ -190,13 +190,27 @@
         2600,
         1800
       ]
-    }
+    },
+    "runtime_status": "Shared VFX and XL runtime code integrated; CI/device QA pending"
   },
   "shared_vfx_runtime": {
     "sheets": 12,
     "frames": 216,
     "renderer": "game/src/shared_vfx.rs",
     "preparation": "game/tools/prepare_shared_assets.py",
+    "status": "Runtime code integrated; CI/device QA pending"
+  },
+  "open_arena_runtime": {
+    "world": [
+      5200,
+      3600
+    ],
+    "tiles": 92,
+    "placements": 917,
+    "solid_footprints": 63,
+    "renderer": "game/src/arena_art.rs",
+    "geometry": "game/src/arena_geometry.rs",
+    "preparation": "game/tools/prepare_arena_assets.py",
     "status": "Runtime code integrated; CI/device QA pending"
   }
 }

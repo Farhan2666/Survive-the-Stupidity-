@@ -8,7 +8,10 @@ use combat_art::CombatArt;
 #[path="shared_vfx.rs"]
 mod shared_vfx;
 use shared_vfx::SharedVfx;
-use survive_the_stupidity::{Character,Enemy,Effect,Kind,Style,Upgrade,WIDTH,HEIGHT};
+#[path="arena_art.rs"]
+mod arena_art;
+use arena_art::ArenaArt;
+use survive_the_stupidity::{Character,Enemy,Effect,Kind,Style,Upgrade};
 
 macro_rules! original {
     ($name:literal) => { include_bytes!(concat!(env!("OUT_DIR"), "/", $name)) };
@@ -26,18 +29,14 @@ fn visible(p:Vec2,view:Rect,margin:f32)->bool {
     p.x>=view.x-margin && p.x<=view.x+view.w+margin &&
     p.y>=view.y-margin && p.y<=view.y+view.h+margin
 }
-fn hash(x:i32,y:i32)->u32 {
-    let mut h=(x as u32).wrapping_mul(0x9e3779b9)^(y as u32).wrapping_mul(0x85ebca6b);
-    h^=h>>16; h=h.wrapping_mul(0x7feb352d); h^(h>>15)
-}
 pub struct WorldArt {
     enemies:[Texture2D;5], props:[Texture2D;8], effects:[Texture2D;5],
-    weapons:[Texture2D;5], icons:[Texture2D;5], pickups:[Texture2D;2], combat_art:CombatArt, shared:SharedVfx,
+    weapons:[Texture2D;5], icons:[Texture2D;5], pickups:[Texture2D;2], combat_art:CombatArt, shared:SharedVfx, arena_art:ArenaArt,
 }
 impl WorldArt {
     pub fn load()->Self {
         Self {
-            combat_art:CombatArt::load(), shared:SharedVfx::load(),
+            combat_art:CombatArt::load(), shared:SharedVfx::load(), arena_art:ArenaArt::load(),
             enemies:[texture(original!("enemies_zombie_official.png")),
                 texture(original!("enemies_mutant_runner.png")),
                 texture(original!("enemies_mutant_brute.png")),texture(original!("bosses_armored_mutant.png")),
@@ -69,48 +68,9 @@ impl WorldArt {
                 texture(original!("items_gold_bars.png"))],
         }
     }
-    /// Tile-like deterministic floor decoration; border props are outside combat space.
-    /// Pure rendering: no obstacles, RNG or movement changes in the simulation.
-    pub fn arena(&self,view:Rect) {
-        draw_rectangle(0.,0.,WIDTH,HEIGHT,Color::from_rgba(58,78,58,255));
-        let cell=64.;
-        let sx=(view.x.max(0.)/cell).floor() as i32;
-        let sy=(view.y.max(0.)/cell).floor() as i32;
-        let ex=((view.x+view.w).min(WIDTH)/cell).ceil() as i32;
-        let ey=((view.y+view.h).min(HEIGHT)/cell).ceil() as i32;
-        for y in sy..ey { for x in sx..ex {
-            let px=x as f32*cell;let py=y as f32*cell;
-            let h=hash(x,y);
-            let path=(px+32.-WIDTH*0.5).abs()<96. || (py+32.-HEIGHT*0.5).abs()<96.;
-            let shade=(h%9) as u8;
-            let col=if path {Color::from_rgba(124+shade,110+shade,79+shade,255)}
-                else {Color::from_rgba(54+shade,77+shade,53+shade,255)};
-            let tw=(WIDTH-px).min(cell);let th=(HEIGHT-py).min(cell);
-            draw_rectangle(px,py,tw,th,col);
-            if tw>=32. && th>=32. {
-                let dx=8.+((h>>8)%24) as f32;let dy=8.+((h>>16)%24) as f32;
-                let fleck=if path {Color::from_rgba(105,94,70,105)} else {Color::from_rgba(103,124,76,125)};
-                draw_rectangle(px+dx,py+dy,3.,2.,fleck);
-                draw_rectangle(px+dx+4.,py+dy+4.,2.,3.,fleck);
-            }
-        }}
-        draw_rectangle_lines(0.,0.,WIDTH,HEIGHT,5.,Color::from_rgba(141,124,83,255));
-        let mut place=|i:usize,p:Vec2,size:f32| {
-            if visible(p,view,size) {sprite(&self.props[i],p,size,WHITE);}
-        };
-        let nx=(WIDTH/120.).ceil() as i32;
-        let ny=(HEIGHT/120.).ceil() as i32;
-        for i in 0..nx {
-            let x=i as f32*120.+60.;
-            place(1+(i as usize)%3,vec2(x,-42.),94.);
-            place(4+(i as usize)%4,vec2(x,HEIGHT+42.),84.);
-        }
-        for i in 0..ny {
-            let y=i as f32*120.+60.;
-            place(2+(i as usize)%3,vec2(-42.,y),90.);
-            place(1+(i as usize)%3,vec2(WIDTH+42.,y),96.);
-        }
-        place(0,vec2(WIDTH*0.5,-52.),112.);
+    pub fn arena(&self,view:Rect){self.arena_art.ground(view);}
+    pub fn arena_until(&self,view:Rect,player:Vec2,cursor:&mut usize,depth:f32){
+        self.arena_art.until(view,player,cursor,depth);
     }
     pub fn enemy(&self,e:&Enemy,seconds:f32,view:Rect) {
         let r=e.kind.radius();let p=vec2(e.pos.x,e.pos.y);

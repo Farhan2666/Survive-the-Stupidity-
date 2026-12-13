@@ -10,10 +10,14 @@ from prepare_character_assets import load_assets
 from prepare_audio_assets import generate
 from tempfile import TemporaryDirectory
 from prepare_combat_assets import generate as combat_assets
+from prepare_shared_assets import vfx_payloads
+from prepare_arena_assets import prepare as arena_assets
 
 def verify(apk: Path) -> None:
     originals = load_assets()
     originals.update(combat_assets())
+    originals.update(vfx_payloads())
+    originals.update({name:data for name,data in arena_assets().items() if name.endswith((".png",".u8"))})
     with TemporaryDirectory() as directory:
         root=Path(directory)
         for item in generate(root):
@@ -46,7 +50,7 @@ def verify(apk: Path) -> None:
             for name, payload in originals.items():
                 if payload not in data:
                     raise ValueError(f"Missing embedded original {name} in {abi}")
-            print(f"Verified {abi}: {matches[0]} ({len(data):,} bytes), {len(originals)} embedded PNG/WAV payloads")
+            print(f"Verified {abi}: {matches[0]} ({len(data):,} bytes), {len(originals)} embedded asset payloads")
     print("APK payload checks passed.")
 
 if __name__ == "__main__":

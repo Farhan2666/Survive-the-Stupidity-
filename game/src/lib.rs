@@ -4,8 +4,9 @@ use std::ops::{Add,Sub,Mul};
 pub const STEP:f32=1./60.;
 pub const TICKS_PER_SECOND:u32=60;
 pub const RUN_SECONDS:u32=20*60;
-pub const WIDTH:f32=2600.;
-pub const HEIGHT:f32=1800.;
+pub const WIDTH:f32=5200.;
+pub const HEIGHT:f32=3600.;
+mod arena_geometry;
 pub const ENEMY_CAP:usize=180;
 pub const GEM_CAP:usize=400;
 const EFFECT_CAP:usize=96;
@@ -202,8 +203,7 @@ impl Game{
         let angle=self.random()*std::f32::consts::TAU;
         let radius=if kind.boss(){440.}else{400.+self.random()*200.};
         let p=self.player.pos;
-        let mut pos=bound(p+V::new(angle.cos(),angle.sin())*radius,kind.radius());
-        if (pos-p).len()<230.{pos=bound(p+V::new(-angle.cos(),-angle.sin())*radius,kind.radius());}
+        let Some(pos)=arena_geometry::spawn_near(p,angle,radius,kind.radius())else{return false;};
         let seconds=self.seconds();
         self.enemies.push(Enemy::new(pos,kind,seconds));true
     }
@@ -313,7 +313,7 @@ impl Game{
             let d=pos-e.pos;let dist=d.len();let reach=e.kind.radius()+15.;
             if dist>reach{
                 let speed=(e.kind.speed()*speed_factor*STEP).min(dist-reach);
-                e.pos=bound(e.pos+d.unit()*speed,e.kind.radius());
+                e.pos=arena_geometry::chase(e.pos,pos,speed,e.kind.radius());
             }
             if (pos-e.pos).len()<=reach+1.{hurt=f32::max(hurt,if e.kind.boss(){e.kind.damage()*0.5}else{e.kind.damage()});}
         }
@@ -340,8 +340,8 @@ impl Game{
                 p.dash_left=0.20;p.dash_cd=DASH_CD;p.invul=p.invul.max(0.28);
             }
             let old=p.pos;
-            if p.dash_left>0.{p.facing=Direction::from_vector(p.dash_dir);p.pos=bound(old+p.dash_dir*(620.*STEP),15.);p.dash_left=(p.dash_left-STEP).max(0.);}
-            else{p.pos=bound(old+mov*((p.character.spec().speed+p.build.speed as f32*7.)*STEP),15.);}
+            if p.dash_left>0.{p.facing=Direction::from_vector(p.dash_dir);p.pos=arena_geometry::movement(old,p.dash_dir*(620.*STEP),15.);p.dash_left=(p.dash_left-STEP).max(0.);}
+            else{p.pos=arena_geometry::movement(old,mov*((p.character.spec().speed+p.build.speed as f32*7.)*STEP),15.);}
             p.moving=(p.pos-old).len()>0.01;
             if p.moving{p.animation_clock+=STEP;}else{p.animation_clock=0.;}
         }

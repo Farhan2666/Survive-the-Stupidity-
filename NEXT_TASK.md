@@ -12,3 +12,5 @@ Check avatar-motion-polish-02 CI and new atlas artifact, then test actual Androi
 - Restore new asset packs and integrate VFX / open arena V2 separately. Preserve current gameplay; test eight-direction movement, dash, spawn pacing and actual Android rendering.
 
 - Validate shared VFX runtime build and visual timing; integrate Open Arena V2 next.
+
+- Open Arena XL and shared VFX runtime code are integrated. Check latest CI (headless collision tests, client compile, APK asset payloads); test on physical Android with all five skills and crowded waves, school/MBG/Kopdes/sawit movement, canopy fade and boss detours. Fix verified issues before main.

@@ -1,4 +1,7 @@
 
+## Open Arena XL runtime pass
+- Integrated verified V2 map: 5200x3600, 92 tiles, 917 placements, 63 collision footprints. Ground atlas culling, depth merge with actors, translucent foreground props near player, swept dash/movement collision, bounded enemy detours and safe spawns. No weapon balance changes; projectiles remain independent of scenery. Added footprint and chase regression tests and both-ABI APK payload checks for new map/VFX assets. Runtime code only; CI, device visuals/FPS and playability pending.
+
 ## Shared VFX runtime pass
 - Build validates and embeds all 12 new VFX sheets. Shared star, chain, aura layers, meteor fall/blast and drone hover/fire/shot/impact now use simulation clocks and events; primary weapon art unchanged. CI and device visual review pending. Open arena integration next.
 ## Asset division / shared-vfx-open-arena-01
