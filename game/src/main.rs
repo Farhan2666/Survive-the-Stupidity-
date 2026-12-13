@@ -227,22 +227,23 @@ fn render(g:&Game,c:Controls,input:Input,joy:Option<JoyTouch>,art:&CharacterArt,
     // Bounded stack storage; no per-frame heap allocation or simulation change.
     let p=&g.player;
     let count=g.enemies.len().min(ENEMY_CAP);
-    let mut order=[0usize;ENEMY_CAP+1];
-    for (i,slot) in order[..=count].iter_mut().enumerate(){*slot=i;}
-    let depth=|i:usize| if i==count{p.pos.y+12.}else{
+    let total=count+g.corpses.len().min(survive_the_stupidity::enemy_motion::CORPSE_CAP);
+    let mut order=[0usize;ENEMY_CAP+survive_the_stupidity::enemy_motion::CORPSE_CAP+1];
+    for (i,slot) in order[..=total].iter_mut().enumerate(){*slot=i;}
+    let depth=|i:usize| if i==total{p.pos.y+12.}else if i<count{
         let e=&g.enemies[i];e.pos.y+e.kind.radius()*0.55
-    };
-    order[..=count].sort_unstable_by(|a,b|depth(*a).total_cmp(&depth(*b)).then(a.cmp(b)));
+    }else{let c=&g.corpses[i-count];c.pos.y+c.kind.radius()*0.55};
+    order[..=total].sort_unstable_by(|a,b|depth(*a).total_cmp(&depth(*b)).then(a.cmp(b)));
     let mut scenery=0;
     let player_feet=vec2(p.pos.x,p.pos.y+12.);
-    for &i in &order[..=count]{
+    for &i in &order[..=total]{
         world.arena_until(view,player_feet,&mut scenery,depth(i));
-        if i==count{
+        if i==total{
             draw_ellipse(p.pos.x,p.pos.y+12.,16.,7.,0.,Color::from_rgba(5,9,13,130));
             if p.build.aura>0{world.aura(vec2(p.pos.x,p.pos.y+12.),time,false);}
             let _=art.draw_player(p);
             if p.build.aura>0{world.aura(vec2(p.pos.x,p.pos.y+12.),time,true);}
-        }else{world.enemy(&g.enemies[i],time,view);}
+        }else if i<count{world.enemy(&g.enemies[i],time,view);}else{world.corpse(&g.corpses[i-count],view);}
     }
     world.arena_until(view,player_feet,&mut scenery,f32::INFINITY);
     for f in &g.effects{world.effect(f,g.player.character.spec().style,view);}

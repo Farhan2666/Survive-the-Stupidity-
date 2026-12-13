@@ -1,3 +1,5 @@
+# Next: verify v0.5.7 enemy V2 build and physical Android gameplay. Mahasiswa appear immediately, ojol from 45s, masyarakat from 120s (existing archetype schedule). Verify all six states, boss preservation, crowded XL paths, APK texture payloads and FPS. Contact swing is cosmetic; no change to damage balance. Do not release before device QA.
+
 # Next: verify v0.5.6 Android CI, HUD and all five ultimate portraits, multitouch, floating/fixed persistence and XL navigation. Do not release before device QA.
 
 # Next task

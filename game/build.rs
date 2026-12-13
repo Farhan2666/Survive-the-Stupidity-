@@ -13,6 +13,16 @@ fn main() {
         "tools/prepare_combat_assets.py",
         "tools/prepare_shared_assets.py",
         "tools/prepare_arena_assets.py",
+        "tools/prepare_enemy_assets.py",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part01",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part02",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part03",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part04",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part05",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part06",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part07",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part08",
+        "../assets/archives/STS_Enemy_Asset_Pack_V2.zip.part09",
         "src/arena_footprints.rs",
         "../assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part01",
         "../assets/archives/STS_Open_Arena_Asset_Pack_v2.zip.part02",
@@ -60,4 +70,7 @@ fn main() {
     let status=Command::new(&python).arg(root.join("tools/prepare_arena_assets.py"))
         .arg("--output").arg(&out).status().expect("Arena asset preparation failed to start");
     assert!(status.success(),"XL arena asset validation failed");
+    let status=Command::new(&python).arg(root.join("tools/prepare_enemy_assets.py"))
+        .arg("--output").arg(&out).status().expect("Enemy V2 preparation failed to start");
+    assert!(status.success(),"Enemy V2 asset validation failed");
 }

@@ -7,6 +7,8 @@ pub const RUN_SECONDS:u32=20*60;
 pub const WIDTH:f32=5200.;
 pub const HEIGHT:f32=3600.;
 mod arena_geometry;
+pub mod enemy_motion;
+use enemy_motion::{EnemyMotion,EnemyCorpse,CORPSE_CAP,CORPSE_LIFE};
 pub const ENEMY_CAP:usize=180;
 pub const GEM_CAP:usize=400;
 const EFFECT_CAP:usize=96;
@@ -118,13 +120,14 @@ impl BossAttack {
 }
 #[derive(Clone,Debug)]
 pub struct Enemy{pub pos:V,pub kind:Kind,pub hp:f32,pub max_hp:f32,pub windup:f32,pub aim:V,
-    pub attack:BossAttack,pub attack_origin:V, tier:u8, attack_turn:u8,attack_cd:f32,id:u64,route:arena_geometry::Route}
+    pub attack:BossAttack,pub attack_origin:V,pub motion:EnemyMotion, tier:u8, attack_turn:u8,attack_cd:f32,id:u64,route:arena_geometry::Route}
 impl Enemy{
     fn new(pos:V,kind:Kind,seconds:u32)->Self{
         let hp=kind.hp()*(1.+seconds as f32/700.);
         let tier=if kind==Kind::FinalBoss{4}else{(seconds/300).clamp(1,3) as u8};
-        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack:BossAttack::Target,attack_origin:pos,tier,attack_turn:0,attack_cd:2.,id:0,route:arena_geometry::Route::default()}
+        Self{pos,kind,hp,max_hp:hp,windup:0.,aim:pos,attack:BossAttack::Target,attack_origin:pos,motion:EnemyMotion::default(),tier,attack_turn:0,attack_cd:2.,id:0,route:arena_geometry::Route::default()}
     }
+    fn take_damage(&mut self,damage:f32){self.hp-=damage;if damage>0.&&!self.kind.boss(){self.motion.hit();}}
     pub fn boss_name(&self)->&'static str {match self.tier{1=>"Meme Enforcer",2=>"Absurdia Warden",3=>"Chaos Minister",_=>"The Ultimate Stupidity"}}
     pub fn hazard_radius(&self)->f32{
         match self.attack{BossAttack::Target=>self.kind.attack_radius(),BossAttack::Nova=>if self.kind==Kind::FinalBoss{205.}else{145.},BossAttack::Lane=>if self.kind==Kind::FinalBoss{48.}else{34.}}
@@ -175,7 +178,7 @@ pub struct Cues {
 }
 #[derive(Clone,Debug)]
 pub struct Game{
-    pub player:Player,pub enemies:Vec<Enemy>,pub gems:Vec<Gem>,pub effects:Vec<Effect>,
+    pub player:Player,pub enemies:Vec<Enemy>,pub corpses:Vec<EnemyCorpse>,pub gems:Vec<Gem>,pub effects:Vec<Effect>,
     pub phase:Phase,pub ticks:u32,pub kills:u32,pub offers:[Upgrade;3],
     pub stupidity:f32,pub event:Option<MemeEvent>,pub event_left:f32,pub final_defeated:bool,
     pub cues:Cues,
@@ -184,7 +187,7 @@ pub struct Game{
 }
 impl Game{
     pub fn new(seed:u64,character:Character)->Self{Self{
-        player:Player::new(character),enemies:Vec::with_capacity(ENEMY_CAP),
+        player:Player::new(character),enemies:Vec::with_capacity(ENEMY_CAP),corpses:Vec::with_capacity(CORPSE_CAP),
         gems:Vec::with_capacity(GEM_CAP),effects:Vec::with_capacity(EFFECT_CAP),
         phase:Phase::Playing,ticks:0,kills:0,offers:[Upgrade::Weapon,Upgrade::Aura,Upgrade::Power],
         stupidity:0.,event:None,event_left:0.,final_defeated:false,cues:Cues::default(),combat:combat::Combat::default(),rng:seed.max(1),spawn_cd:0.1,boss_mask:0,navigation:arena_geometry::Navigation::default()
@@ -196,7 +199,7 @@ impl Game{
         if self.effects.len()<EFFECT_CAP{self.effects.push(Effect{from,to,radius,ttl:if ultimate{0.45}else{0.15},ultimate});}
     }
     fn hit_area(&mut self,center:V,radius:f32,damage:f32){
-        for e in &mut self.enemies{if e.hp>0.&&(e.pos-center).length_sq()<=(radius+e.kind.radius()).powi(2){e.hp-=damage;self.cues.hit=true;}}
+        for e in &mut self.enemies{if e.hp>0.&&(e.pos-center).length_sq()<=(radius+e.kind.radius()).powi(2){e.take_damage(damage);self.cues.hit=true;}}
     }
     fn spawn_enemy(&mut self,kind:Kind)->bool{
         if self.enemies.len()>=ENEMY_CAP||(!kind.boss()&&self.enemies.len()>=ENEMY_CAP-4){return false;}
@@ -237,6 +240,10 @@ impl Game{
         while i<self.enemies.len(){
             if self.enemies[i].hp<=0.{
                 let e=self.enemies.swap_remove(i);self.kills=self.kills.saturating_add(1);
+                if !e.kind.boss(){
+                    if self.corpses.len()>=CORPSE_CAP{self.corpses.remove(0);}
+                    self.corpses.push(EnemyCorpse{pos:e.pos,kind:e.kind,facing:e.motion.facing,age:0.});
+                }
                 self.add_gem(e.pos,e.kind.xp());
                 self.player.ultimate_charge=(self.player.ultimate_charge+if e.kind.boss(){18.}else{1.8}).min(100.);
                 if self.event.is_none(){self.stupidity=(self.stupidity+if e.kind.boss(){15.}else{0.35}).min(100.);}
@@ -310,7 +317,7 @@ impl Game{
                     e.prepare_attack(pos);continue;
                 }
             }
-            let d=pos-e.pos;let dist=d.len();let reach=e.kind.radius()+15.;
+            let old=e.pos;let d=pos-e.pos;let dist=d.len();let reach=e.kind.radius()+15.;
             // Contact cannot stop pursuit across a solid footprint. A detour
             // uses full speed even when the straight-line separation is small.
             let contact_line=dist<=reach+5.&&arena_geometry::clear(e.pos,pos,0.);
@@ -319,9 +326,11 @@ impl Game{
                 let speed=if contact_line{speed.min((dist-reach).max(0.))}else{speed};
                 e.pos=self.navigation.chase(e.pos,pos,speed,e.kind.radius(),self.ticks,&mut e.route);
             }
-            if (pos-e.pos).len()<=reach+1.&&arena_geometry::clear(e.pos,pos,0.){
+            let contact=(pos-e.pos).len()<=reach+1.&&arena_geometry::clear(e.pos,pos,0.);
+            if contact{
                 hurt=f32::max(hurt,if e.kind.boss(){e.kind.damage()*0.5}else{e.kind.damage()});
             }
+            if !e.kind.boss(){e.motion.advance(e.pos-old,pos-e.pos,contact,e.kind==Kind::Runner||speed_factor>1.);}
         }
         if hurt>0.&&self.player.invul<=0.{
             self.cues.hurt=true;self.player.hp=(self.player.hp-hurt).max(0.);self.player.invul=0.50;
@@ -353,6 +362,8 @@ impl Game{
         }
         for fx in &mut self.effects{fx.ttl-=STEP;}
         self.effects.retain(|f|f.ttl>0.);
+        for corpse in &mut self.corpses{corpse.age+=STEP;}
+        self.corpses.retain(|c|c.age<CORPSE_LIFE);
         self.spawn_tick();
         self.combat_tick(input.ultimate);
         if self.player.build.aura>0&&self.player.aura_cd<=0.{

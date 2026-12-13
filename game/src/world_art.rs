@@ -11,6 +11,10 @@ use shared_vfx::SharedVfx;
 #[path="arena_art.rs"]
 mod arena_art;
 use arena_art::ArenaArt;
+#[path="enemy_art.rs"]
+mod enemy_art;
+use enemy_art::EnemyArt;
+use survive_the_stupidity::enemy_motion::{EnemyCorpse,EnemyState,CORPSE_LIFE};
 use survive_the_stupidity::{Character,Enemy,Effect,Kind,Style,Upgrade};
 
 macro_rules! original {
@@ -30,17 +34,15 @@ fn visible(p:Vec2,view:Rect,margin:f32)->bool {
     p.y>=view.y-margin && p.y<=view.y+view.h+margin
 }
 pub struct WorldArt {
-    enemies:[Texture2D;5], props:[Texture2D;8], effects:[Texture2D;5],
+    bosses:[Texture2D;2], enemy_art:EnemyArt, props:[Texture2D;8], effects:[Texture2D;5],
     weapons:[Texture2D;5], icons:[Texture2D;5], pickups:[Texture2D;2], combat_art:CombatArt, shared:SharedVfx, arena_art:ArenaArt,
 }
 impl WorldArt {
     pub fn load()->Self {
         Self {
             combat_art:CombatArt::load(), shared:SharedVfx::load(), arena_art:ArenaArt::load(),
-            enemies:[texture(original!("enemies_zombie_official.png")),
-                texture(original!("enemies_mutant_runner.png")),
-                texture(original!("enemies_mutant_brute.png")),texture(original!("bosses_armored_mutant.png")),
-                texture(original!("bosses_throne_titan.png"))],
+            enemy_art:EnemyArt::load(),
+            bosses:[texture(original!("bosses_armored_mutant.png")),texture(original!("bosses_throne_titan.png"))],
             props:[texture(original!("props_fountain.png")),
                 texture(original!("props_round_tree.png")),
                 texture(original!("props_tall_tree.png")),
@@ -72,17 +74,26 @@ impl WorldArt {
     pub fn arena_until(&self,view:Rect,player:Vec2,cursor:&mut usize,depth:f32){
         self.arena_art.until(view,player,cursor,depth);
     }
+    fn enemy_size(kind:Kind)->f32{match kind{Kind::Meme=>60.,Kind::Runner=>56.,Kind::Tank=>76.,Kind::Boss=>132.,Kind::FinalBoss=>168.}}
+    pub fn corpse(&self,c:&EnemyCorpse,view:Rect){
+        let p=vec2(c.pos.x,c.pos.y);let size=Self::enemy_size(c.kind);
+        if !visible(p,view,size){return;}
+        let alpha=((CORPSE_LIFE-c.age)/0.35).clamp(0.,1.);
+        self.enemy_art.draw(c.kind,EnemyState::Death,c.facing,c.age,p+vec2(0.,c.kind.radius()*0.55),size,Color::new(1.,1.,1.,alpha));
+    }
     pub fn enemy(&self,e:&Enemy,seconds:f32,view:Rect) {
         let r=e.kind.radius();let p=vec2(e.pos.x,e.pos.y);
         if !visible(p,view,r*3.+32.){return;}
-        let (i,size)=match e.kind {
-            Kind::Meme=>(0,48.),Kind::Runner=>(1,42.),Kind::Tank=>(2,72.),
-            Kind::Boss=>(3,132.),Kind::FinalBoss=>(4,168.),
-        };
+        let size=Self::enemy_size(e.kind);
         draw_ellipse(p.x,p.y+r*0.55,r,r*0.35,0.,Color::from_rgba(9,13,12,120));
+        if !e.kind.boss(){
+            self.enemy_art.draw(e.kind,e.motion.state,e.motion.facing,e.motion.age,p+vec2(0.,r*0.55),size,WHITE);
+            return;
+        }
+        let i=usize::from(e.kind==Kind::FinalBoss);
         let bob=if e.windup>0.{0.}else{(seconds*9.+p.x*0.021+p.y*0.013).sin()*1.8};
         let tint=if e.windup>0.{Color::from_rgba(255,205,190,255)}else{WHITE};
-        sprite(&self.enemies[i],vec2(p.x,p.y+r*0.55-size*0.27+bob),size,tint);
+        sprite(&self.bosses[i],vec2(p.x,p.y+r*0.55-size*0.27+bob),size,tint);
     }
     pub fn pickup(&self,p:Vec2,value:u32,seconds:f32,view:Rect) {
         if !visible(p,view,20.){return;}

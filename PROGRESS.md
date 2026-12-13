@@ -1,3 +1,7 @@
+## v0.5.7-alpha / enemy V2 runtime
+- Replaced ordinary zombie/runner/brute sprites with mahasiswa/ojol/masyarakat respectively; boss assets, AI, collision, spawn schedule and damage unchanged. Six states use fixed-step motion, actual navigation displacement, locked swing facing, hit cues and a capped 64 non-interactive death visuals (1.4s). Contact damage remains continuous as before; swings are visual, not a new hit-frame damage rule.
+- Build verifies V2 ZIP and per-atlas hashes, frame metadata and exact reversible 2x2 pixel reduction; 18 shared nearest-filtered 64px-cell textures reduce raw RGBA cost to ~25 MiB. APK verifier requires all 18 in both native ABIs; old zombie art remains archived only. Tests added; CI/APK and device visual/FPS validation pending.
+
 ## Asset division / enemy-animation-v2
 - Archived V2 (7,225,078 bytes, 27 entries) as nine ordered Git blobs with archive SHA-256 and per-part Git hashes. Three enemy types, 18 RGBA atlases, 1,584 frame slots (1,272 additional), 8 directions, 128x128 cells, anchor (64,120). Original V1 walks retained byte-for-byte. Idle/run/attack/hurt/death derived through pixel-grid retargeting and articulated arm drawing; technical local checks passed, not independently hand-painted or visually validated in-game. No runtime, gameplay or APK changes. Restore via `python tools/restore_new_asset_packs.py --output restored_assets`.
 

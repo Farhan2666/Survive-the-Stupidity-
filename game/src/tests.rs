@@ -194,3 +194,47 @@ fn xl_enemy_tick_routes_around_school_in_real_simulation(){
     }
     assert!((g.enemies[0].pos-g.player.pos).len()<=28.1,"enemy stuck: {:?}",g.enemies[0].pos);
 }
+
+#[test]
+fn enemy_v2_direction_rows_and_state_frames(){
+    use enemy_motion::{direction_row,enemy_type,EnemyState as S};
+    for (i,d) in [Direction::N,Direction::NE,Direction::E,Direction::SE,Direction::S,Direction::SW,Direction::W,Direction::NW].into_iter().enumerate(){assert_eq!(direction_row(d),i);}
+    assert_eq!([enemy_type(Kind::Meme),enemy_type(Kind::Runner),enemy_type(Kind::Tank),enemy_type(Kind::Boss)],[Some(0),Some(1),Some(2),None]);
+    for s in [S::Idle,S::Walk,S::Run,S::Attack,S::Hurt,S::Death]{
+        assert_eq!(s.frame(0.),0);assert!(s.frame(20.)<s.frames());
+    }
+    assert_eq!(S::Death.frame(10.),11);assert_eq!(S::Attack.frame(10.),13);
+    assert_eq!(S::Walk.frame(2.),11);
+}
+#[test]
+fn enemy_v2_motion_actual_displacement_attack_lock_and_hurt(){
+    use enemy_motion::{EnemyMotion,EnemyState as S};
+    let mut m=EnemyMotion::default();
+    m.advance(V::new(1.,-1.),V::new(0.,1.),false,false);
+    assert_eq!((m.state,m.facing),(S::Walk,Direction::NE));
+    m.advance(V::new(-2.,0.),V::new(0.,1.),false,true);
+    assert_eq!((m.state,m.facing),(S::Run,Direction::W));
+    m.advance(V::default(),V::new(1.,0.),true,false);
+    assert_eq!((m.state,m.facing),(S::Attack,Direction::E));
+    m.advance(V::default(),V::new(-1.,0.),true,false);
+    assert_eq!(m.facing,Direction::E);
+    m.hit();m.advance(V::default(),V::default(),false,false);
+    assert_eq!(m.state,S::Hurt);
+    m.hit();m.advance(V::default(),V::default(),false,false);
+    assert!(m.age>0.);
+    for _ in 0..30{m.advance(V::default(),V::default(),false,false);}
+    assert_eq!(m.state,S::Idle);
+}
+#[test]
+fn enemy_v2_death_is_visual_only_and_bounded(){
+    use enemy_motion::{CORPSE_CAP,CORPSE_LIFE};
+    let mut g=game();g.spawn_cd=100.;let p=g.player.pos+V::new(150.,0.);
+    for _ in 0..CORPSE_CAP+3{
+        let mut e=Enemy::new(p,Kind::Meme,0);e.take_damage(e.hp+1.);g.enemies.push(e);
+    }
+    g.reap();
+    assert!(g.enemies.is_empty());assert_eq!(g.kills,(CORPSE_CAP+3) as u32);
+    assert_eq!(g.corpses.len(),CORPSE_CAP);assert_eq!(g.gems.len(),CORPSE_CAP+3);
+    g.phase=Phase::Playing;for _ in 0..(CORPSE_LIFE/STEP).ceil() as usize+2{g.tick(Input::default());}
+    assert!(g.corpses.is_empty());
+}

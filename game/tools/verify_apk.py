@@ -12,9 +12,14 @@ from tempfile import TemporaryDirectory
 from prepare_combat_assets import generate as combat_assets
 from prepare_shared_assets import vfx_payloads
 from prepare_arena_assets import prepare as arena_assets
+from prepare_enemy_assets import enemy_payloads
 
 def verify(apk: Path) -> None:
     originals = load_assets()
+    # Original zombie sheets remain archived, but are no longer runtime textures.
+    for name in ("enemies_zombie_official.png","enemies_mutant_runner.png","enemies_mutant_brute.png"):
+        originals.pop(name,None)
+    originals.update(enemy_payloads())
     originals.update(combat_assets())
     originals.update(vfx_payloads())
     originals.update({name:data for name,data in arena_assets().items() if name.endswith((".png",".u8"))})

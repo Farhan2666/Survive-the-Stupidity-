@@ -23,7 +23,7 @@ fn segment(p:V,a:V,b:V)->f32{let d=b-a;let t=((p-a).dot(d)/d.length_sq().max(0.0
 fn rotate(v:V,a:f32)->V{V::new(v.x*a.cos()-v.y*a.sin(),v.x*a.sin()+v.y*a.cos())}
 fn target(es:&[Enemy],p:V,r:f32)->Option<V>{es.iter().filter(|e|e.hp>0.&&(e.pos-p).length_sq()<=(r+e.kind.radius()).powi(2)).min_by(|a,b|(a.pos-p).length_sq().total_cmp(&(b.pos-p).length_sq())).map(|e|e.pos)}
 fn mark(c:&mut Combat,art:Art,from:V,pos:V,radius:f32){if c.impacts.len()<IMPACT_CAP{let life=match art{Art::Meteor=>0.552,Art::Lightning=>0.304,Art::Blade|Art::Drone=>0.264,_=>if radius>40.{0.42}else{0.22}};c.impacts.push(Impact{art,pos,from,radius,ttl:life,life});}}
-fn area(es:&mut [Enemy],q:&mut Cues,art:Art,p:V,r:f32,dmg:f32){for e in es{if e.hp>0.&&(e.pos-p).length_sq()<=(r+e.kind.radius()).powi(2){e.hp-=dmg;q.hit=true;q.combat_impact|=art.bit();}}}
+fn area(es:&mut [Enemy],q:&mut Cues,art:Art,p:V,r:f32,dmg:f32){for e in es{if e.hp>0.&&(e.pos-p).length_sq()<=(r+e.kind.radius()).powi(2){e.take_damage(dmg);q.hit=true;q.combat_impact|=art.bit();}}}
 fn shot(c:&mut Combat,q:&mut Cues,s:Shot){if c.shots.len()<SHOT_CAP{q.fire=true;q.combat_fire|=s.art.bit();c.shots.push(s);}}
 fn zone(c:&mut Combat,q:&mut Cues,art:Art,pos:V,radius:f32,damage:f32,delay:f32,duration:f32,period:f32,drift:V){if c.zones.len()<ZONE_CAP{c.zones.push(Zone{art,pos,radius,age:0.,delay,ttl:delay+duration,drift,damage,period,next:delay});q.fire=true;q.combat_fire|=art.bit();}}
 fn helper(c:&mut Combat,q:&mut Cues,art:Art,pos:V,angle:f32,radius:f32,damage:f32,ttl:f32,period:f32){if c.helpers.len()<HELPER_CAP{c.helpers.push(Helper{art,pos,age:0.,ttl,angle,radius,fire_age:10.,fire_dir:V::new(0.,1.),damage,cd:0.18,period});q.fire=true;q.combat_fire|=art.bit();}}
@@ -67,7 +67,7 @@ impl Game{
      match j{
       0=>{let Some(t)=target(&self.enemies,p,520.)else{continue;};zone(c,q,Art::Meteor,t,(42.+n*10.)*scale,(16.+n*9.)*power,0.55,if evo[j]{1.5}else{0.15},0.45,V::default());c.cd[j]=2.6*haste;}
       1=>{if !c.helpers.iter().any(|h|h.art==Art::Blade){let count=1+rank/2+u8::from(evo[j]);for i in 0..count{let a=i as f32*std::f32::consts::TAU/count as f32;let radius=(70.+n*9.)*scale;helper(c,q,Art::Blade,p+V::new(a.cos(),a.sin())*radius,a,radius,(10.+n*5.)*power,3.3,0.27);}c.cd[j]=3.5*haste;}}
-      2=>{let mut from=p;let mut visited=[0u64;8];let count=(1+rank+u8::from(evo[j])*2).min(8) as usize;for i in 0..count{let max:f32=if i==0{340.}else{135.+n*8.};let Some(e)=self.enemies.iter_mut().filter(|e|e.hp>0.&&!visited[..i].contains(&e.id)&&(e.pos-from).length_sq()<=max*max).min_by(|a,b|(a.pos-from).length_sq().total_cmp(&(b.pos-from).length_sq()))else{break;};visited[i]=e.id;e.hp-=(16.+n*7.)*power;q.fire=true;q.hit=true;q.combat_fire|=Art::Lightning.bit();q.combat_impact|=Art::Lightning.bit();mark(c,Art::Lightning,from,e.pos,22.);from=e.pos;}c.cd[j]=1.5*haste;}
+      2=>{let mut from=p;let mut visited=[0u64;8];let count=(1+rank+u8::from(evo[j])*2).min(8) as usize;for i in 0..count{let max:f32=if i==0{340.}else{135.+n*8.};let Some(e)=self.enemies.iter_mut().filter(|e|e.hp>0.&&!visited[..i].contains(&e.id)&&(e.pos-from).length_sq()<=max*max).min_by(|a,b|(a.pos-from).length_sq().total_cmp(&(b.pos-from).length_sq()))else{break;};visited[i]=e.id;e.take_damage((16.+n*7.)*power);q.fire=true;q.hit=true;q.combat_fire|=Art::Lightning.bit();q.combat_impact|=Art::Lightning.bit();mark(c,Art::Lightning,from,e.pos,22.);from=e.pos;}c.cd[j]=1.5*haste;}
       _=>{if !c.helpers.iter().any(|h|h.art==Art::Drone){let count=1+u8::from(rank>=4)+u8::from(evo[j]);for i in 0..count{let a=i as f32*std::f32::consts::TAU/count as f32;helper(c,q,Art::Drone,p+V::new(a.cos(),a.sin())*85.,a,85.,(9.+n*5.)*power,4.2,if evo[j]{0.28}else{0.55});}c.cd[j]=4.5*haste;}}
      }
     }
@@ -81,7 +81,7 @@ impl Game{
      if s.returning{let to=p-s.pos;if to.len()<=s.speed*STEP+12.{c.shots.swap_remove(i);continue;}s.dir=to.unit();}
      let old=s.pos;s.pos=s.pos+s.dir*(s.speed*STEP);let mut dead=s.ttl<=0.||s.pos.x<0.||s.pos.y<0.||s.pos.x>WIDTH||s.pos.y>HEIGHT;let mut collision=None;
      if !dead{let mut order=[0usize;ENEMY_CAP];let mut count=0;for (j,e) in es.iter().enumerate(){if count==ENEMY_CAP{break;}if e.hp>0.&&segment(e.pos,old,s.pos)<=(s.radius+e.kind.radius()).powi(2){order[count]=j;count+=1;}}order[..count].sort_unstable_by(|a,b|(es[*a].pos-old).dot(s.dir).total_cmp(&(es[*b].pos-old).dot(s.dir)).then(a.cmp(b)));
-      for &j in &order[..count]{if !s.remember(es[j].id){continue;}let at=es[j].pos;collision=Some(at);if s.blast<=0.{es[j].hp-=s.damage;q.hit=true;q.combat_impact|=s.art.bit();mark(c,s.art,old,at,22.);}if s.turn<=0.{s.pierce=s.pierce.saturating_sub(1);if s.pierce==0{dead=true;break;}}}
+      for &j in &order[..count]{if !s.remember(es[j].id){continue;}let at=es[j].pos;collision=Some(at);if s.blast<=0.{es[j].take_damage(s.damage);q.hit=true;q.combat_impact|=s.art.bit();mark(c,s.art,old,at,22.);}if s.turn<=0.{s.pierce=s.pierce.saturating_sub(1);if s.pierce==0{dead=true;break;}}}
      }
      if dead{let at=collision.unwrap_or_else(||bound(s.pos,1.));if s.blast>0.{area(es,q,s.art,at,s.blast,s.damage);mark(c,s.art,old,at,s.blast);if s.art==Art::Oil&&c.zones.len()<ZONE_CAP{c.zones.push(Zone{art:Art::Oil,pos:at,radius:s.blast,age:0.,delay:0.15,ttl:2.15,drift:V::default(),damage:s.damage*0.8,period:0.35,next:0.15});}}c.shots.swap_remove(i);}else{c.shots[i]=s;i+=1;}
     }
