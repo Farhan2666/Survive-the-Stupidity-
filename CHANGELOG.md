@@ -1,3 +1,7 @@
+## v0.5.7-alpha / Android version gate fix
+- CI run 49132057753 passed core tests, desktop build, ARM native compilation and v2/v3 signature checks. The APK badging reported versionCode 14 and versionName 0.5.7-alpha, but CI still expected 13/0.5.6-alpha and stopped before manifest and asset payload checks.
+- Use validated Cargo.toml version metadata for expected APK identity, filenames, recorded build identity and stable prerelease tag/title. Preserve all signature, icon, SDK, manifest, permission and embedded asset checks. Keep ephemeral builds internal; main remains unchanged. New run and device QA pending.
+
 ## v0.5.7-alpha / enemy V2 runtime
 - Replaced ordinary zombie/runner/brute sprites with mahasiswa/ojol/masyarakat respectively; boss assets, AI, collision, spawn schedule and damage unchanged. Six states use fixed-step motion, actual navigation displacement, locked swing facing, hit cues and a capped 64 non-interactive death visuals (1.4s). Contact damage remains continuous as before; swings are visual, not a new hit-frame damage rule.
 - Build verifies V2 ZIP and per-atlas hashes, frame metadata and exact reversible 2x2 pixel reduction; 18 shared nearest-filtered 64px-cell textures reduce raw RGBA cost to ~25 MiB. APK verifier requires all 18 in both native ABIs; old zombie art remains archived only. Tests added; CI/APK and device visual/FPS validation pending.

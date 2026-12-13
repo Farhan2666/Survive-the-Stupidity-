@@ -44,3 +44,6 @@ Install the APK on a physical phone, enter landscape, try character selection, s
 paused upgrade choice, boss telegraph, death/restart, background/resume and orientation.
 Measure frame timing with a sustained play session. Debug shapes are not production art.
 Official build reference: https://macroquad.rs/articles/android/
+
+## Versioning
+Update `[package].version` and `[package.metadata.android].version_code` / `version_name` in Cargo.toml together. CI validates the alpha version relationship and derives the APK filename, expected aapt version identity, build provenance and (stable main only) prerelease tag/title from that metadata. Do not hardcode the old version in CI or weaken the identity check.
