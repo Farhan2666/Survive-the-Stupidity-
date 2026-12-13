@@ -1,6 +1,7 @@
 //! Diagnostic view only. Original pixel-art archives remain untouched.
 use macroquad::prelude::*;
 mod control_editor;
+mod settings_path;
 use control_editor::{Controls,Editor,Exit};
 use survive_the_stupidity::control_layout::Layout;
 use survive_the_stupidity::{Game,Input,V,Character,Style,Kind,Phase,CHARACTERS,WIDTH,HEIGHT,STEP,RUN_SECONDS};
@@ -148,11 +149,25 @@ fn numbered_choice()->Option<usize>{
 async fn main(){
     let mut run:Option<Game>=None;let mut seed=0u64;let mut accumulator=0.;let mut joystick=None;
     let mut dash_pending=false;let mut ult_pending=false;
-    let mut layout=Layout::default();let mut editor:Option<Editor>=None;
+    let settings = settings_path::controls_path();
+    let mut notice: Option<(&str, f64, bool)> = None;
+    let mut layout = match settings.as_deref().map(Layout::load_from) {
+        Some(Ok(saved)) => saved,
+        Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => {
+            notice = Some(("Invalid settings - using defaults", get_time()+5., false));
+            Layout::default()
+        }
+        _ => Layout::default(),
+    };
+    let mut editor:Option<Editor>=None;
     loop{
         if let Some(e)=editor.as_mut(){
             if let Some(exit)=e.frame(){
-                if let Exit::Save(new_layout)=exit{layout=new_layout;}
+                if let Exit::Save(new_layout)=exit{
+                    layout=new_layout;
+                    let saved=settings.as_deref().is_some_and(|path|layout.save_to(path).is_ok());
+                    notice=Some((if saved {"Controls saved"} else {"Session only - storage unavailable"},get_time()+4.,saved));
+                }
                 editor=None;joystick=None;accumulator=0.;dash_pending=false;ult_pending=false;
             }
             next_frame().await;continue;
@@ -198,6 +213,14 @@ async fn main(){
                 }
             }
             if back{run=None;accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;}
+        }
+        if let Some((message,until,ok))=notice {
+            if get_time()<until {
+                let w=screen_width();let h=screen_height();
+                let r=Rect::new(w*0.25,h*0.23,w*0.5,h*0.055);
+                panel(r,if ok{GREEN}else{ORANGE});
+                center(message,r,(h*0.027).clamp(10.,22.),WHITE);
+            }else{notice=None;}
         }
         next_frame().await;
     }

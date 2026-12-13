@@ -1,10 +1,7 @@
-# STS checkpoint: v0.3.0-alpha / controls-01
+# STS checkpoint: v0.3.0-alpha / controls-02
 Branch: dev/roguelite-core. Main untouched.
-Base verified commit: 29150b3399cb8ba0ffd5e1eed5385f160d44b579
-Previous CI: run 49073455345 passed gameplay tests, desktop build and Android APK verification. Artifact 16659407377. Physical device testing not done.
-This checkpoint (find its exact SHA using git log -1):
-- Implemented session-scoped drag-and-resize editor for joystick, dash and ultimate; independent size, reset/cancel/save; normalized positions, reserved HUD, collision rejection; pauses simulation and clears queued input on exit.
-- Added five renderer-independent layout regression tests; actual CI for this checkpoint pending at commit creation.
-- Added root checkpoint documents and asset metadata indexing tool; original archives unchanged. No sprites or audio integrated in runtime by this checkpoint.
-- Existing roguelite systems and Rust/Macroquad pipeline retained. No claim of new APK, device quality or 60 FPS.
-Remaining: verify CI; physical multitouch/editor testing; persistent settings across restarts; asset validation/real sprite integration; audio; progression and balance. See NEXT_TASK.md.
+Parent: 62bc4da8ada6e45c1469e964d4acf61fc2a23275 (controls-01). Its CI run 49076902639 was in progress when this checkpoint began; previous verified baseline run 49073455345 passed gameplay, desktop build and APK verification.
+- Implemented versioned control layout save/load, bounded parsing, safe default fallback, temporary-file replacement and two regression tests. Android resolves the private files directory through the existing Miniquad Activity JNI; desktop uses per-user settings directories.
+- Added visible save/fallback feedback. Draft cancel/reset and geometry rules retained. Physical Android persistence/multitouch and new compile/CI are not yet verified.
+- Added CI archive hash/entry/PNG metadata audit and downloadable STS-Verified-Asset-Index. Original assets unchanged; no sprite or audio integrated yet.
+- Preserve original roguelite game, fixed-step simulation and previous asset archives. Next: check exact CI status; inspect filtered asset metadata and integrate original sprite frames without guessing.

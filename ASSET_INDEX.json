@@ -4,7 +4,7 @@
   "archive_directory": "assets/archives/",
   "entry_count": 213,
   "entry_count_note": "Archive entries include previews, duplicates and metadata; not unique assets.",
-  "status": "Original archives retained; not yet integrated into renderer; per-entry metadata not yet generated.",
+  "status": "Original archives retained; CI now generates a verified per-entry metadata catalogue artifact; runtime integration pending.",
   "inspect_command": "python tools/index_assets.py --contains gemoy",
   "index_tool": "tools/index_assets.py",
   "batches": [
@@ -68,5 +68,6 @@
     }
   ],
   "runtime_visual_validation": "pending",
-  "audio": "No runtime audio integrated yet."
+  "audio": "No runtime audio integrated yet.",
+  "ci_artifact": "STS-Verified-Asset-Index"
 }

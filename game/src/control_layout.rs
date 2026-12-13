@@ -22,6 +22,58 @@ impl Default for Layout {
     }
 }
 impl Layout {
+    /// Stable, versioned, dependency-free settings representation.
+    pub fn encode(&self) -> String {
+        use std::fmt::Write;
+        let mut out = String::from("STS_CONTROLS_V1\n");
+        for s in &self.slots {
+            let _ = writeln!(out, "{} {} {}", s.x, s.y, s.scale);
+        }
+        out
+    }
+    pub fn decode(data: &str) -> Option<Self> {
+        if data.len() > 1024 { return None; }
+        let mut values = data.split_whitespace();
+        if values.next()? != "STS_CONTROLS_V1" { return None; }
+        let mut layout = Self::default();
+        for s in &mut layout.slots {
+            let x: f32 = values.next()?.parse().ok()?;
+            let y: f32 = values.next()?.parse().ok()?;
+            let scale: f32 = values.next()?.parse().ok()?;
+            if !(0.0..=1.0).contains(&x) || !(0.0..=1.0).contains(&y)
+                || !(MIN_SCALE..=MAX_SCALE).contains(&scale) {
+                return None;
+            }
+            *s = Slot { x, y, scale };
+        }
+        if values.next().is_some() { return None; }
+        Some(layout)
+    }
+    /// Bound reads, reject malformed/unknown versions and keep the previous
+    /// file intact if writing or syncing the replacement fails.
+    pub fn load_from(path: &std::path::Path) -> std::io::Result<Self> {
+        use std::io::Read;
+        let mut data = String::new();
+        std::fs::File::open(path)?.take(1025).read_to_string(&mut data)?;
+        Self::decode(&data).ok_or_else(|| std::io::Error::new(
+            std::io::ErrorKind::InvalidData, "invalid STS control settings"))
+    }
+    pub fn save_to(&self, path: &std::path::Path) -> std::io::Result<()> {
+        use std::io::Write;
+        let dir = path.parent().filter(|p| !p.as_os_str().is_empty())
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "missing settings directory"))?;
+        std::fs::create_dir_all(dir)?;
+        let tmp = path.with_extension("tmp");
+        let result = (|| {
+            let mut file = std::fs::File::create(&tmp)?;
+            file.write_all(self.encode().as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&tmp, path)
+        })();
+        if result.is_err() { let _ = std::fs::remove_file(&tmp); }
+        result
+    }
     pub fn scale(&self, i: usize) -> f32 { self.slots[i].scale }
     fn raw(&self, w: f32, h: f32) -> [Circle; CONTROL_COUNT] {
         let base = (w.min(h) * 0.07).min(62.);
@@ -71,6 +123,34 @@ impl Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn settings_round_trip_and_invalid_input() {
+        let mut l = Layout::default();
+        assert!(l.move_to(JOY, 280., 390., 1280., 720.));
+        assert!(l.resize(ULT, 1.2, 1280., 720.));
+        assert_eq!(Layout::decode(&l.encode()), Some(l));
+        let valid = l.encode();
+        for bad in [String::new(), valid.replace("V1", "V2"),
+            valid.replace("0.9", "NaN"), format!("{valid} extra"),
+            format!("STS_CONTROLS_V1\n{}", "0 ".repeat(600))] {
+            assert!(Layout::decode(&bad).is_none(), "{bad}");
+        }
+    }
+    #[test] fn persistent_settings_replace_and_recover() {
+        let dir = std::env::temp_dir().join(format!("sts-controls-test-{}-{:?}",
+            std::process::id(), std::thread::current().id()));
+        let path = dir.join("controls.v1");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut l = Layout::default();
+        assert!(Layout::load_from(&path).is_err());
+        l.save_to(&path).unwrap();
+        assert!(l.move_to(JOY, 300., 410., 1280., 720.));
+        l.save_to(&path).unwrap();
+        assert_eq!(Layout::load_from(&path).unwrap(), l);
+        assert!(!path.with_extension("tmp").exists());
+        std::fs::write(&path, "truncated").unwrap();
+        assert!(Layout::load_from(&path).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test] fn defaults_fit_landscape() {
         for (w,h) in [(1280.,720.),(2400.,1080.),(640.,360.),(800.,800.)] {
             let c=Layout::default().circles(w,h);

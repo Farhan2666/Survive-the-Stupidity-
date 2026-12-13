@@ -4,6 +4,9 @@ on:
     branches: [main, 'dev/**']
     paths:
       - 'game/**'
+      - 'tools/index_assets.py'
+      - 'assets/manifest.json'
+      - 'assets/archives/**'
       - '.github/workflows/sts-android.yml'
   pull_request:
     branches: [main]
@@ -31,6 +34,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify original assets and generate compact catalogue
+        working-directory: .
+        run: |
+          python3 tools/index_assets.py --output "$RUNNER_TEMP/sts-asset-index.json"
+          python3 - "$RUNNER_TEMP/sts-asset-index.json" <<'PY'
+          import json, sys
+          rows = json.load(open(sys.argv[1], encoding="utf-8"))
+          print("Verified archive entries:", len(rows))
+          for row in rows:
+              p = row["path"].casefold()
+              if any(name in p for name in ("gemoy", "lurus")):
+                  print(row["batch"], row["path"], row.get("width"), row.get("height"))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STS-Verified-Asset-Index
+          path: ${{ runner.temp }}/sts-asset-index.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Install build tools
         run: |
           rustup toolchain install 1.95.0 --profile minimal

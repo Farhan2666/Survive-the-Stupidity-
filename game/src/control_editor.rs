@@ -1,4 +1,4 @@
-//! Session-scoped touch control editor. The game loop is paused while open.
+//! Touch control editor with draft/commit semantics. The game loop is paused while open.
 use macroquad::prelude::*;
 use survive_the_stupidity::control_layout::{Layout,JOY,DASH,ULT};
 

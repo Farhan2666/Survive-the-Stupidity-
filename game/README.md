@@ -30,3 +30,6 @@ all shapes in this build are diagnostic, not finished visuals.
 
 ## Custom touch controls (controls-01)
 Tap CONTROLS in selection or during gameplay (desktop: F2). Drag a control, select SMALLER/BIGGER, RESET, CANCEL or SAVE. SAVE applies for the current session; restarting the app resets defaults. The simulation is paused in the editor. See root PROGRESS.md and NEXT_TASK.md for verified status.
+
+### Persistent touch controls (controls-02)
+Save stores the layout in the Android app-private files directory or desktop per-user config directory. Invalid settings fall back to defaults; storage failure keeps the session layout and displays a notice. Force-stop/relaunch and multitouch QA remain required. CI publishes STS-Verified-Asset-Index; actual sprite integration is pending.

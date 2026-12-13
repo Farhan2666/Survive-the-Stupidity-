@@ -1,4 +1,8 @@
 # Changelog
+## v0.3.0-alpha / controls-02 — 2026-12-13
+- Added durable control settings with versioned validation, atomic replacement, platform-specific private paths and two regression tests.
+- Added CI-verified archive metadata catalogue and filtered Gemoy/Lurus audit for actual sprite integration.
+- Device and new CI validation pending; no runtime sprite/audio integration claimed.
 ## v0.3.0-alpha / controls-01 — 2026-12-13
 - Added movable/resizable session control layout, in-game editor and geometry tests.
 - Added canonical checkpoint documents and selective asset index tool. Existing archives untouched.
