@@ -90,15 +90,27 @@ fn draw_archive(profile:&Profile,world:&WorldArt,notice:&str){
 }
 fn held(a:KeyCode,b:KeyCode)->bool{is_key_down(a)||is_key_down(b)}
 fn active(t:&Touch)->bool{matches!(t.phase,TouchPhase::Started|TouchPhase::Moved|TouchPhase::Stationary)}
-fn sample(c:Controls,joy:&mut Option<u64>)->Input{
+#[derive(Clone,Copy)]
+struct JoyTouch { id:u64, origin:Vec2 }
+fn sample(c:Controls,layout:&Layout,joy:&mut Option<JoyTouch>)->Input{
     let mut result=Input{movement:V::new((held(KeyCode::D,KeyCode::Right)as i32-held(KeyCode::A,KeyCode::Left)as i32)as f32,
         (held(KeyCode::S,KeyCode::Down)as i32-held(KeyCode::W,KeyCode::Up)as i32)as f32),
         dash:is_key_pressed(KeyCode::Space),ultimate:is_key_pressed(KeyCode::Q)};
     let ts=touches();
-    if joy.is_some_and(|id|!ts.iter().any(|t|t.id==id&&active(t))){*joy=None;}
-    if joy.is_none(){*joy=ts.iter().find(|t|active(t)&&t.phase==TouchPhase::Started&&t.position.distance(c.joy)<c.joy_r*1.7).map(|t|t.id);}
+    if joy.is_some_and(|j|!ts.iter().any(|t|t.id==j.id&&active(t))){*joy=None;}
+    if joy.is_none(){
+        *joy=ts.iter().filter(|t|t.phase==TouchPhase::Started).find_map(|t|{
+            layout.joystick_origin(t.position.x,t.position.y,screen_width(),screen_height())
+                .map(|(x,y)|JoyTouch{id:t.id,origin:vec2(x,y)})
+        });
+    }
     for t in ts.iter().filter(|t|active(t)){
-        if Some(t.id)==*joy{let d=(t.position-c.joy)/(c.joy_r*1.3);result.movement=V::new(d.x,d.y).limit();}
+        if let Some(j)=(*joy).filter(|j|j.id==t.id){
+            let d=(t.position-j.origin)/(c.joy_r*1.3);
+            let len=d.length();
+            let move_dir=if len>0.12{d/len*((len-0.12)/0.88).clamp(0.,1.)}else{Vec2::ZERO};
+            result.movement=V::new(move_dir.x,move_dir.y);
+        }
         else if t.phase==TouchPhase::Started{
             result.dash|=t.position.distance(c.dash)<=c.dash_r*1.15;
             result.ultimate|=t.position.distance(c.ult)<=c.ult_r*1.15;
@@ -123,17 +135,49 @@ fn button(p:Vec2,r:f32,s:&str,progress:f32,accent:Color){
     }
     center(s,Rect::new(p.x-r,p.y-r,r*2.,r*2.),r*0.39,WHITE);
 }
+fn ultimate_button(art:&CharacterArt,character:Character,p:Vec2,r:f32,charge:f32){
+    let accent=match character {
+        Character::PakGemoy=>Color::from_rgba(255,181,55,255),
+        Character::PakLurus=>Color::from_rgba(105,190,255,255),
+        Character::MasPisang=>Color::from_rgba(255,220,80,255),
+        Character::BangMigas=>Color::from_rgba(255,103,53,255),
+        Character::SiTraktor=>Color::from_rgba(151,222,97,255),
+    };
+    let ready=charge>=99.99;
+    if ready{
+        draw_circle(p.x,p.y,r+4.,Color::new(accent.r,accent.g,accent.b,0.22));
+    }
+    button(p,r,"",charge/100.,accent);
+    if ready{
+        for i in 0..12{
+            let a=i as f32*std::f32::consts::TAU/12.;
+            let q=p+vec2(a.cos(),a.sin())*r*0.72;
+            let t=p+vec2(a.cos(),a.sin())*r*0.88;
+            draw_line(q.x,q.y,t.x,t.y,(r*0.055).max(1.),accent);
+        }
+    }
+    art.portrait(character,p-vec2(0.,r*0.13),r*1.20);
+    let badge=Rect::new(p.x-r*0.70,p.y+r*0.37,r*1.40,r*0.32);
+    draw_rectangle(badge.x,badge.y,badge.w,badge.h,INK);
+    let label=if ready{"ULT READY".to_owned()}else{format!("{:.0}%",charge)};
+    center(&label,badge,r*0.32,if ready{accent}else{BONE});
+}
 fn upgrade_icon(world:&WorldArt,u:Upgrade,c:Character,p:Vec2,size:f32){
     if ui::is_weapon(u){world.hud_weapon(u,c,p,size);}else{ui::passive_icon(u,p,size);}
 }
 fn draw_hud(g:&Game,art:&CharacterArt,world:&WorldArt){
     let w=screen_width();let h=screen_height();let d=ui::Hud::new(w,h);let p=&g.player;let fs=(h*0.037).clamp(12.,30.);
-    bar(d.xp,p.xp as f32/p.xp_goal().max(1) as f32,XP);
+    bar(d.xp,p.xp as f32/p.xp_goal().max(1) as f32,ui::XP_BLUE);
+    center(&format!("XP {} / {}",p.xp,p.xp_goal()),d.xp,fs*0.66,BONE);
     ui::slot(d.portrait,1,false);
     art.portrait(p.character,vec2(d.portrait.x+d.portrait.w*0.5,d.portrait.y+d.portrait.h*0.5),d.portrait.w*0.92);
     draw_rectangle(d.name.x,d.name.y,d.name.w,d.name.h,INK);
     center(&format!("{} / LV {}",p.character.spec().name,p.level),d.name,fs*0.70,BONE);
-    bar(d.hp,p.hp/p.max_hp,RUST);center(&format!("{:.0}/{:.0}",p.hp,p.max_hp),d.hp,fs*0.42,BONE);
+    bar(d.hp,p.hp/p.max_hp,XP);center(&format!("{:.0}/{:.0}",p.hp,p.max_hp),d.hp,fs*0.42,BONE);
+    let wc=ui::WEAPONS.iter().filter(|&&u|p.build.rank(u)>0).count();
+    let pc=ui::PASSIVES.iter().filter(|&&u|p.build.rank(u)>0).count();
+    center(&format!("WEAPONS {}/6",wc),d.weapon_label,fs*0.60,BONE);
+    center(&format!("PASSIVES {}/6",pc),d.passive_label,fs*0.60,BONE);
     for (i,u) in ui::WEAPONS.iter().chain(ui::PASSIVES.iter()).enumerate(){
         let r=d.slots[i];let rank=p.build.rank(*u);
         let evo=if *u==Upgrade::Weapon{p.build.evolved}else{p.build.extra_evolved(*u)};
@@ -142,17 +186,17 @@ fn draw_hud(g:&Game,art:&CharacterArt,world:&WorldArt){
     }
     let remaining=RUN_SECONDS.saturating_sub(g.seconds());
     panel(d.timer,BRASS);center(&format!("{:02}:{:02}",remaining/60,remaining%60),d.timer,fs*1.45,BONE);
-    draw_rectangle(d.kills.x,d.kills.y,d.kills.w,d.kills.h,INK);
+    panel(d.kills,MUTED);
     center(&format!("KILLS {}",g.kills),d.kills,fs*0.80,BONE);ui::action(d.pause,"II",MUTED);
     draw_rectangle(d.meter_label.x,d.meter_label.y,d.meter_label.w,d.meter_label.h,INK);
-    center(&format!("STUPIDITY {:.0}%",g.stupidity),d.meter_label,fs*0.60,BRASS);bar(d.meter,g.stupidity/100.,BRASS);
+    center(&format!("STUPIDITY {:.0}%",g.stupidity),d.meter_label,fs*0.60,BONE);ui::meter(d.meter,g.stupidity/100.);
     if let Some(e)=g.event{draw_rectangle(d.event.x,d.event.y,d.event.w,d.event.h,INK);center(&format!("{} {:.0}s",e.name(),g.event_left),d.event,fs*0.68,BRASS);}
     if let Some(boss)=g.enemies.iter().filter(|e|e.kind.boss()).max_by_key(|e|u8::from(e.kind==Kind::FinalBoss)){
         let label=if boss.windup>0.{boss.attack.name()}else{boss.boss_name()};
         draw_rectangle(d.boss_name.x,d.boss_name.y,d.boss_name.w,d.boss_name.h,INK);center(label,d.boss_name,fs*0.72,BRASS);bar(d.boss_hp,boss.hp/boss.max_hp,RUST);
     }else if remaining==0&&!g.final_defeated{center("DEFEAT FINAL BOSS",d.boss_name,fs*0.68,BRASS);}
 }
-fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
+fn render(g:&Game,c:Controls,input:Input,joy:Option<JoyTouch>,art:&CharacterArt,world:&WorldArt){
     let w=screen_width();let h=screen_height();
     let pos=vec2(g.player.pos.x,g.player.pos.y);
     let (camera,view)=world_view(pos,vec2(w,h));
@@ -209,14 +253,17 @@ fn render(g:&Game,c:Controls,input:Input,art:&CharacterArt,world:&WorldArt){
     }
     if p.hp<p.max_hp{bar(Rect::new(p.pos.x-16.,p.pos.y+19.,32.,4.),p.hp/p.max_hp,RUST);}
     set_default_camera();draw_hud(g,art,world);
-    draw_circle(c.joy.x,c.joy.y,c.joy_r*1.55,Color::from_rgba(19,23,17,112));
-    draw_circle_lines(c.joy.x,c.joy.y,c.joy_r*1.55,2.,Color::from_rgba(175,173,139,160));
-    let m=input.movement.limit();let knob=c.joy+vec2(m.x,m.y)*c.joy_r;
-    draw_circle(knob.x,knob.y,c.joy_r*0.60,Color::from_rgba(168,164,126,175));
+    if !c.floating||joy.is_some(){
+        let origin=joy.map_or(c.joy,|j|j.origin);
+        draw_circle(origin.x,origin.y,c.joy_r*1.55,Color::from_rgba(19,23,17,80));
+        draw_circle_lines(origin.x,origin.y,c.joy_r*1.55,2.,Color::from_rgba(235,229,211,150));
+        let m=input.movement.limit();let knob=origin+vec2(m.x,m.y)*c.joy_r;
+        draw_circle(knob.x,knob.y,c.joy_r*0.60,Color::from_rgba(200,197,184,165));
+        draw_circle_lines(knob.x,knob.y,c.joy_r*0.60,2.,Color::from_rgba(255,251,231,205));
+    }
     let dash=if p.dash_cd>0.{format!("{:.1}s",p.dash_cd)}else{"DASH".into()};
-    let ult=if p.ultimate_charge>=99.99{"ULT".into()}else{format!("{:.0}%",p.ultimate_charge)};
-    button(c.dash,c.dash_r,&dash,1.-p.dash_cd/DASH_CD,MUTED);
-    button(c.ult,c.ult_r,&ult,p.ultimate_charge/100.,BRASS);
+    button(c.dash,c.dash_r,&dash,1.-p.dash_cd/DASH_CD,ui::XP_BLUE);
+    ultimate_button(art,p.character,c.ult,c.ult_r,p.ultimate_charge);
 }
 fn upgrade_rects()->[Rect;3]{
     let w=screen_width();let h=screen_height();let gap=w*0.018;let cw=(w*0.90-gap*2.)/3.;
@@ -364,7 +411,7 @@ async fn main(){
         }
         if paused{
             if let Some(g)=run.as_ref(){
-                render(g,c,Input::default(),&art,&world);draw_pause();control_editor::draw_entry();audio.draw();audio.music(false);
+                render(g,c,Input::default(),None,&art,&world);draw_pause();control_editor::draw_entry();audio.draw();audio.music(false);
                 if click.is_some_and(|p|resume_rect().contains(p)){paused=false;audio.select();}
                 next_frame().await;continue;
             }
@@ -388,7 +435,7 @@ async fn main(){
             if let Some(g)=run.as_mut(){
                 match g.phase{
                     Phase::Playing=>{
-                        let input=sample(c,&mut joystick);dash_pending|=input.dash;ult_pending|=input.ultimate;
+                        let input=sample(c,&layout,&mut joystick);dash_pending|=input.dash;ult_pending|=input.ultimate;
                         accumulator=(accumulator+get_frame_time().clamp(0.,0.10)).min(0.10);
                         while accumulator>=STEP&&g.phase==Phase::Playing{
                             g.tick(Input{movement:input.movement,dash:dash_pending,ultimate:ult_pending});
@@ -399,18 +446,18 @@ async fn main(){
                             reward=profile.finish(g);
                             profile_saved=profile_path.as_deref().is_some_and(|path|profile.save_to(path).is_ok());
                         }
-                        render(g,c,input,&art,&world);
+                        render(g,c,input,joystick,&art,&world);
                         
                         if g.phase==Phase::Upgrade{draw_upgrades(g,&world);accumulator=0.;joystick=None;}
                         else if matches!(g.phase,Phase::Victory|Phase::Defeat){draw_end(g,&world,reward,profile_saved);}
                     }
                     Phase::Upgrade=>{
-                        render(g,c,Input::default(),&art,&world);draw_upgrades(g,&world);
+                        render(g,c,Input::default(),None,&art,&world);draw_upgrades(g,&world);
                         let choice=number.or_else(||click.and_then(|p|upgrade_rects().iter().position(|r|r.contains(p))));
                         if let Some(i)=choice{if g.choose(i){audio.select();if g.phase==Phase::Upgrade{audio.events(g.cues);}}}accumulator=0.;joystick=None;dash_pending=false;ult_pending=false;
                     }
                     Phase::Defeat|Phase::Victory=>{
-                        render(g,c,Input::default(),&art,&world);draw_end(g,&world,reward,profile_saved);
+                        render(g,c,Input::default(),None,&art,&world);draw_end(g,&world,reward,profile_saved);
                         back=click.is_some_and(|p|end_return_rect().contains(p))||is_key_pressed(KeyCode::R);
                     }
                 }

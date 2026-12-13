@@ -1,6 +1,6 @@
 [package]
 name = "survive-the-stupidity"
-version = "0.5.5"
+version = "0.5.6"
 edition = "2021"
 rust-version = "1.95"
 description = "Survive the Stupidity - native Rust gameplay foundation"
@@ -24,8 +24,8 @@ build_targets = ["aarch64-linux-android", "armv7-linux-androideabi"]
 android_version = 35
 target_sdk_version = 34
 min_sdk_version = 23
-version_code = 12
-version_name = "0.5.5-alpha"
+version_code = 13
+version_name = "0.5.6-alpha"
 fullscreen = true
 
 [package.metadata.android.application_attributes]

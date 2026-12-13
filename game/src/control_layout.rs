@@ -9,23 +9,23 @@ pub const MAX_SCALE: f32 = 1.5;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Slot { pub x: f32, pub y: f32, pub scale: f32 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Layout { slots: [Slot; CONTROL_COUNT] }
+pub struct Layout { slots: [Slot; CONTROL_COUNT], floating: bool }
 #[derive(Clone, Copy, Debug)]
 pub struct Circle { pub x: f32, pub y: f32, pub radius: f32, pub hit: f32 }
 impl Default for Layout {
     fn default() -> Self {
         Self { slots: [
             Slot { x: 0.13, y: 0.79, scale: 1. },
-            Slot { x: 0.90, y: 0.82, scale: 1. },
-            Slot { x: 0.72, y: 0.82, scale: 1. },
-        ] }
+            Slot { x: 0.70, y: 0.82, scale: 1. },
+            Slot { x: 0.91, y: 0.82, scale: 1.2 },
+        ], floating: true }
     }
 }
 impl Layout {
     /// Stable, versioned, dependency-free settings representation.
     pub fn encode(&self) -> String {
         use std::fmt::Write;
-        let mut out = String::from("STS_CONTROLS_V1\n");
+        let mut out = format!("STS_CONTROLS_V2\n{}\n", if self.floating { "floating" } else { "fixed" });
         for s in &self.slots {
             let _ = writeln!(out, "{} {} {}", s.x, s.y, s.scale);
         }
@@ -34,8 +34,13 @@ impl Layout {
     pub fn decode(data: &str) -> Option<Self> {
         if data.len() > 1024 { return None; }
         let mut values = data.split_whitespace();
-        if values.next()? != "STS_CONTROLS_V1" { return None; }
+        let version = values.next()?;
         let mut layout = Self::default();
+        match version {
+            "STS_CONTROLS_V1" => {}, // Preserve legacy positions; floating is the new default.
+            "STS_CONTROLS_V2" => layout.floating = match values.next()? { "floating"=>true, "fixed"=>false, _=>return None },
+            _=>return None,
+        }
         for s in &mut layout.slots {
             let x: f32 = values.next()?.parse().ok()?;
             let y: f32 = values.next()?.parse().ok()?;
@@ -74,7 +79,23 @@ impl Layout {
         if result.is_err() { let _ = std::fs::remove_file(&tmp); }
         result
     }
+    pub fn floating(&self) -> bool { self.floating }
+    pub fn toggle_floating(&mut self) { self.floating = !self.floating; }
     pub fn scale(&self, i: usize) -> f32 { self.slots[i].scale }
+    /// Fresh touches outside the HUD and action buttons may claim movement.
+    /// The configured joystick half determines the floating activation region.
+    pub fn joystick_origin(&self, x:f32, y:f32, w:f32, h:f32) -> Option<(f32,f32)> {
+        if !x.is_finite() || !y.is_finite() || !w.is_finite() || !h.is_finite()
+            || w<1. || h<1. || x<0. || x>w || y<h*0.24 || y>h { return None; }
+        let c=self.circles(w,h);
+        if [DASH,ULT].iter().any(|&i|(x-c[i].x).hypot(y-c[i].y)<=c[i].hit){return None;}
+        if self.floating {
+            let same_half = if c[JOY].x<w*0.5 { x<w*0.5 } else { x>=w*0.5 };
+            same_half.then_some((x,y))
+        } else {
+            ((x-c[JOY].x).hypot(y-c[JOY].y)<=c[JOY].hit).then_some((c[JOY].x,c[JOY].y))
+        }
+    }
     fn raw(&self, w: f32, h: f32) -> [Circle; CONTROL_COUNT] {
         let base = (w.min(h) * 0.07).min(62.);
         std::array::from_fn(|i| {
@@ -129,11 +150,34 @@ mod tests {
         assert!(l.resize(ULT, 1.2, 1280., 720.));
         assert_eq!(Layout::decode(&l.encode()), Some(l));
         let valid = l.encode();
-        for bad in [String::new(), valid.replace("V1", "V2"),
+        for bad in [String::new(), valid.replace("V2", "V3"),
             valid.replace("0.9", "NaN"), format!("{valid} extra"),
             format!("STS_CONTROLS_V1\n{}", "0 ".repeat(600))] {
             assert!(Layout::decode(&bad).is_none(), "{bad}");
         }
+    }
+    #[test] fn floating_origin_and_action_precedence() {
+        let mut l=Layout::default(); let (w,h)=(1280.,720.);
+        let c=l.circles(w,h);
+        assert!(l.floating());
+        assert_eq!(l.joystick_origin(300.,400.,w,h),Some((300.,400.)));
+        assert_eq!(l.joystick_origin(300.,30.,w,h),None);
+        assert_eq!(l.joystick_origin(900.,300.,w,h),None);
+        assert_eq!(l.joystick_origin(c[DASH].x,c[DASH].y,w,h),None);
+        assert_eq!(l.joystick_origin(c[ULT].x,c[ULT].y,w,h),None);
+        assert!(l.move_to(DASH,550.,300.,w,h));
+        let c=l.circles(w,h);
+        assert_eq!(l.joystick_origin(c[DASH].x,c[DASH].y,w,h),None);
+        l.toggle_floating();
+        assert_eq!(Layout::decode(&l.encode()),Some(l));
+        assert_eq!(l.joystick_origin(300.,400.,w,h),None);
+        assert_eq!(l.joystick_origin(c[JOY].x,c[JOY].y,w,h),Some((c[JOY].x,c[JOY].y)));
+    }
+    #[test] fn legacy_layout_keeps_positions_and_enables_floating() {
+        let old="STS_CONTROLS_V1\n0.13 0.79 1\n0.90 0.82 1\n0.72 0.82 1\n";
+        let l=Layout::decode(old).unwrap();
+        assert!(l.floating());
+        assert!((l.circles(1280.,720.)[DASH].x-1152.).abs()<0.01);
     }
     #[test] fn persistent_settings_replace_and_recover() {
         let dir = std::env::temp_dir().join(format!("sts-controls-test-{}-{:?}",

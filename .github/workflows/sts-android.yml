@@ -182,7 +182,7 @@ jobs:
             : "${STS_KEY_PASSWORD:?Missing key password}"
             printf '%s' "$STS_KEYSTORE_B64" | base64 --decode > "$key"
             mode=stable
-            apk=dist/Survive-the-Stupidity-v0.5.5-Android-Alpha.apk
+            apk=dist/Survive-the-Stupidity-v0.5.6-Android-Alpha.apk
           else
             if [ -n "${STS_STORE_PASSWORD:-}${STS_KEY_ALIAS:-}${STS_KEY_PASSWORD:-}" ]; then
               echo "::error::Incomplete STS signing secrets; refusing a silent signing-key change."
@@ -193,7 +193,7 @@ jobs:
               exit 1
             fi
             mode=ephemeral
-            apk=dist/Survive-the-Stupidity-v0.5.5-INTERNAL-TEST.apk
+            apk=dist/Survive-the-Stupidity-v0.5.6-INTERNAL-TEST.apk
             echo "::warning::Internal test APK only: ephemeral signing key; do not distribute as a release."
             export STS_STORE_PASSWORD=android STS_KEY_PASSWORD=android STS_KEY_ALIAS=androiddebugkey
             keytool -genkeypair -keystore "$key" -storetype JKS -alias "$STS_KEY_ALIAS" \
@@ -207,7 +207,7 @@ jobs:
           grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" dist/signature.txt
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/aapt" dump badging "$apk" | tee dist/badging.txt
-          grep -F "package: name='com.sts.survivethestupidity' versionCode='12' versionName='0.5.5-alpha'" dist/badging.txt
+          grep -F "package: name='com.sts.survivethestupidity' versionCode='13' versionName='0.5.6-alpha'" dist/badging.txt
           grep -Fx "sdkVersion:'23'" dist/badging.txt
           grep -Fx "targetSdkVersion:'34'" dist/badging.txt
           grep -F "launchable-activity:" dist/badging.txt
@@ -244,8 +244,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="android-v0.5.5-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          tag="android-v0.5.6-alpha.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" dist/*.apk dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease \
-            --title "STS Android v0.5.5 Alpha (build $GITHUB_RUN_NUMBER)" \
+            --title "STS Android v0.5.6 Alpha (build $GITHUB_RUN_NUMBER)" \
             --notes "Native alpha targeting API 34. Automated Rust, manifest, permission, signing and APK payload checks passed; persistent owner signing key required. Play Protect and physical device acceptance are not established by CI."

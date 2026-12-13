@@ -1,3 +1,6 @@
+# v0.5.6-alpha / portrait ultimate and floating HUD
+- Split weapon/passive HUD, blue XP, purple meter, character portrait ultimate buttons and floating joystick with fixed mode option; preserved combat and map. Added control settings migration and geometry regressions. CI and physical Android QA pending.
+
 
 ## Open Arena XL runtime pass
 - Integrated verified V2 map: 5200x3600, 92 tiles, 917 placements, 63 collision footprints. Ground atlas culling, depth merge with actors, translucent foreground props near player, swept dash/movement collision, bounded enemy detours and safe spawns. No weapon balance changes; projectiles remain independent of scenery. Added footprint and chase regression tests and both-ABI APK payload checks for new map/VFX assets. Runtime code only; CI, device visuals/FPS and playability pending.

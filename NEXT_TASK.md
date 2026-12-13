@@ -1,3 +1,5 @@
+# Next: verify v0.5.6 Android CI, HUD and all five ultimate portraits, multitouch, floating/fixed persistence and XL navigation. Do not release before device QA.
+
 # Next task
 0. P0 Android install/security: check v0.5.5 Android CI and manifest evidence; owner provisions persistent STS signing secrets per game/BUILD_ANDROID.md. Test exact signed APK on the affected Android phone with Play Protect enabled; if blocked capture warning and audit/appeal. Do not claim acceptance or publish before device QA.
 1. Check survivors-ui-01 follow-up Android CI after control editor delimiter fix; visually test new HUD, settings, pause/resume, upgrade and result screen on real landscape APK including touch and customized controls. Fix verified clipping/art defects; verify ranks and evolved slots.

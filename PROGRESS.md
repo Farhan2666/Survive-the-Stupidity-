@@ -1,3 +1,6 @@
+# v0.5.6-alpha / portrait ultimate and floating HUD
+- Split weapon/passive HUD, blue XP, purple meter, character portrait ultimate buttons and floating joystick with fixed mode option; preserved combat and map. Added control settings migration and geometry regressions. CI and physical Android QA pending.
+
 # v0.5.5-alpha / android-install-security-01
 - Target API 34 (compile 35, min 23), explicit non-debuggable and no-cleartext manifest; no gameplay or art changes.
 - Added zero-permission and final manifest validation, v2/v3 signature checks and explicit stable vs ephemeral build provenance. Main requires the owner-controlled permanent STS key; internal dev artifacts remain separately labeled.
